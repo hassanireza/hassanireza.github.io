@@ -5,6 +5,21 @@ export interface ParticleFieldOptions {
   colorText?: string;
   colorAccent?: string;
   colorBgFade?: string;
+  /** Vertical position of the label as a fraction of the height (default 0.48). */
+  labelY?: number;
+  /**
+   * Screen rectangles (viewport px) that should stay almost free of loose
+   * particles so text on top of them stays readable. Called now and then
+   * because the layout can change. Return [] to disable.
+   */
+  getQuietZones?: () => Rect[];
+}
+
+export interface Rect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
 }
 
 interface Point {
@@ -67,6 +82,18 @@ class Particle {
     this.color = Math.random() > 0.92 ? this.colorAccent : this.colorText;
   }
 
+  /** Moves a loose particle out of the quiet zones (used when it spawns). */
+  avoid(zones: readonly Rect[]): void {
+    if (this.homed || zones.length === 0) return;
+    for (let tries = 0; tries < 12; tries++) {
+      if (!zones.some((z) => this.x > z.left && this.x < z.right && this.y > z.top && this.y < z.bottom)) break;
+      this.x = Math.random() * this.width;
+      this.y = Math.random() * this.height;
+    }
+    this.tx = this.x;
+    this.ty = this.y;
+  }
+
   assignTarget(points: readonly Point[]): void {
     if (points.length === 0) return;
     const point = points[this.index % points.length];
@@ -76,7 +103,7 @@ class Particle {
     this.homed = true;
   }
 
-  update(frame: number, mouse: Point): void {
+  update(frame: number, mouse: Point, zones: readonly Rect[] = []): void {
     if (this.homed && frame > this.delay) {
       const ease = 0.055 + Math.random() * 0.005;
       this.vx += (this.tx - this.x) * ease;
@@ -101,8 +128,28 @@ class Particle {
     this.x += this.vx;
     this.y += this.vy;
 
+    // Loose particles drift out of quiet zones (behind text) and fade there.
+    let quiet = false;
+    if (!this.homed) {
+      for (const z of zones) {
+        if (this.x <= z.left || this.x >= z.right || this.y <= z.top || this.y >= z.bottom) continue;
+        quiet = true;
+        const toLeft = this.x - z.left;
+        const toRight = z.right - this.x;
+        const toTop = this.y - z.top;
+        const toBottom = z.bottom - this.y;
+        const nearest = Math.min(toLeft, toRight, toTop, toBottom);
+        if (nearest === toLeft) this.vx -= 0.5;
+        else if (nearest === toRight) this.vx += 0.5;
+        else if (nearest === toTop) this.vy -= 0.5;
+        else this.vy += 0.5;
+        break;
+      }
+    }
+
     const bright = this.homed && frame > this.delay + 40;
-    this.alpha += ((bright ? this.baseAlpha * 2.2 : this.baseAlpha) - this.alpha) * 0.04;
+    const target = quiet ? this.baseAlpha * 0.08 : bright ? this.baseAlpha * 2.2 : this.baseAlpha;
+    this.alpha += (target - this.alpha) * (quiet ? 0.2 : 0.04);
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
@@ -122,6 +169,9 @@ export class ParticleField {
   private readonly colorText: string;
   private readonly colorAccent: string;
   private readonly colorBgFade: string;
+  private readonly labelY: number;
+  private readonly getQuietZones?: () => Rect[];
+  private zones: Rect[] = [];
 
   private width = 0;
   private height = 0;
@@ -149,6 +199,8 @@ export class ParticleField {
     this.colorText = options.colorText ?? "#e6e3da";
     this.colorAccent = options.colorAccent ?? "#7c8891";
     this.colorBgFade = options.colorBgFade ?? "rgba(8,9,11,0.22)";
+    this.labelY = options.labelY ?? 0.48;
+    this.getQuietZones = options.getQuietZones;
     this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     this.handleResize = this.handleResize.bind(this);
@@ -177,7 +229,7 @@ export class ParticleField {
     }
     g.clearRect(0, 0, w, h);
     g.fillStyle = "#fff";
-    g.fillText(this.label, w * 0.5, h * 0.48);
+    g.fillText(this.label, w * 0.5, h * this.labelY);
 
     const data = g.getImageData(0, 0, w, h).data;
     const pts: Point[] = [];
@@ -209,15 +261,21 @@ export class ParticleField {
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
     const pts = this.buildMask(this.width, this.height);
+    this.refreshZones();
 
     this.particles = [];
     for (let i = 0; i < this.particleCount; i++) {
       const p = new Particle(i, this.width, this.height, this.colorText, this.colorAccent, 1);
       if (i < pts.length) p.assignTarget(pts);
+      p.avoid(this.zones);
       this.particles.push(p);
     }
 
     if (this.reducedMotion) this.settleAndDrawStatic();
+  }
+
+  private refreshZones(): void {
+    this.zones = this.getQuietZones ? this.getQuietZones() : [];
   }
 
   private handleMouseMove(e: MouseEvent): void {
@@ -259,8 +317,10 @@ export class ParticleField {
     if (!this.running) return;
     this.ctx.fillStyle = this.colorBgFade;
     this.ctx.fillRect(0, 0, this.width, this.height);
+    // Text can settle into place after the first frame, so re-measure now and then.
+    if (this.frame % 45 === 0) this.refreshZones();
     for (const p of this.particles) {
-      p.update(this.frame, this.mouse);
+      p.update(this.frame, this.mouse, this.zones);
       p.draw(this.ctx);
     }
     this.ctx.globalAlpha = 1;
