@@ -297,7 +297,13 @@ export default function CreativeStudio({ works, activeId, onClose, onNavigate }:
                   </div>
                 }
               >
-                <CodeViewer key={work.id} code={work.code} />
+                {work.code ? (
+                  <CodeViewer key={work.id} code={work.code} />
+                ) : (
+                  <div className="cs-code-loading" role="status">
+                    No source published for this piece
+                  </div>
+                )}
               </Suspense>
             )}
           </section>
