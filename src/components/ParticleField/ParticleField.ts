@@ -55,12 +55,14 @@ interface Dust {
   p1: number;
   p2: number;
   r: number;
+  level: number; // index into the dust sprite set
   alpha: number;
   accent: boolean;
   dim: number; // eased readability dimming, 0..1
 }
 
-const MAX_DPR = 2;
+// iPhones render at 3x; capping at 2 upscaled the canvas and made every dot soft.
+const MAX_DPR = 3;
 const MASK_SCALE = 2; // mask resolution multiplier (sub-pixel glyph detail)
 const WRAP_MARGIN = 12;
 const FEATHER = 110; // px over which dust fades out around text
@@ -103,6 +105,13 @@ export class ParticleField {
   private mdelay = new Float32Array(0);
   private mphase = new Float32Array(0);
   private mgrow = new Float32Array(0);
+
+  // Pre-rendered dot sprites (crisp bright core + soft halo), built per DPR.
+  private markSprites: HTMLCanvasElement[] = [];
+  private dustSprites: HTMLCanvasElement[] = [];
+  private accentSprites: HTMLCanvasElement[] = [];
+  private markRadii = [0.5, 0.62, 0.76];
+  private dustRadii = [0.5, 0.75, 1.0, 1.3];
 
   private zones: Rect[] = [];
   private zoneTimer = 0;
@@ -157,8 +166,51 @@ export class ParticleField {
     this.canvas.height = Math.round(this.height * this.dpr);
   }
 
+  /**
+   * One dot = hard bright core + a faint halo. Drawn with drawImage from a
+   * sprite rendered at device resolution, so edges stay razor sharp and the
+   * glow costs nothing per frame.
+   */
+  private makeSprite(radius: number, color: string, haloAlpha: number): HTMLCanvasElement {
+    const reach = 3.2; // halo radius in multiples of the core radius
+    const sizeCss = radius * reach * 2;
+    const px = Math.max(4, Math.ceil(sizeCss * this.dpr));
+    const c = document.createElement("canvas");
+    c.width = px;
+    c.height = px;
+    const g = c.getContext("2d");
+    if (!g) return c;
+    const mid = px / 2;
+    const coreR = radius * this.dpr;
+
+    const halo = g.createRadialGradient(mid, mid, coreR * 0.6, mid, mid, mid);
+    halo.addColorStop(0, this.withAlpha(color, haloAlpha));
+    halo.addColorStop(1, this.withAlpha(color, 0));
+    g.fillStyle = halo;
+    g.fillRect(0, 0, px, px);
+
+    g.fillStyle = color;
+    g.beginPath();
+    g.arc(mid, mid, coreR, 0, Math.PI * 2);
+    g.fill();
+    return c;
+  }
+
+  private withAlpha(hex: string, a: number): string {
+    const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+    if (!m) return hex;
+    return `rgba(${parseInt(m[1] as string, 16)},${parseInt(m[2] as string, 16)},${parseInt(m[3] as string, 16)},${a})`;
+  }
+
+  private buildSprites(): void {
+    this.markSprites = this.markRadii.map((r) => this.makeSprite(r, this.colorText, 0.24));
+    this.dustSprites = this.dustRadii.map((r) => this.makeSprite(r, this.colorText, 0.22));
+    this.accentSprites = this.dustRadii.map((r) => this.makeSprite(r, this.colorAccent, 0.22));
+  }
+
   private rebuild(): void {
     this.layout();
+    this.buildSprites();
     this.refreshZones();
     this.buildDust();
     this.buildMark();
@@ -197,8 +249,9 @@ export class ParticleField {
         z,
         p1: Math.random() * Math.PI * 2,
         p2: Math.random() * Math.PI * 2,
-        r: 0.45 + 0.95 * z,
-        alpha: 0.2 + 0.5 * z,
+        r: 0,
+        level: Math.min(3, Math.floor(z * 4)),
+        alpha: 0.35 + 0.6 * z,
         accent: Math.random() > 0.9,
         dim: 1,
       });
@@ -466,38 +519,36 @@ export class ParticleField {
     const ctx = this.ctx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, this.width, this.height);
+    ctx.imageSmoothingEnabled = true;
     const t = this.time;
 
     // Dust
     for (const d of this.dust) {
-      const twinkle = 0.78 + 0.22 * Math.sin(t * 0.8 + d.p1 * 3);
+      const twinkle = 0.75 + 0.25 * Math.sin(t * 0.8 + d.p1 * 3);
       const a = d.alpha * d.dim * twinkle;
       if (a < 0.01) continue;
-      ctx.globalAlpha = a;
-      ctx.fillStyle = d.accent ? this.colorAccent : this.colorText;
-      ctx.beginPath();
-      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-      ctx.fill();
+      const sprite = (d.accent ? this.accentSprites : this.dustSprites)[d.level] as HTMLCanvasElement;
+      const size = sprite.width / this.dpr;
+      ctx.globalAlpha = Math.min(a, 1);
+      ctx.drawImage(sprite, d.x - size / 2, d.y - size / 2, size, size);
     }
 
-    // Mark: three batched passes (size/brightness buckets).
-    ctx.fillStyle = this.colorText;
-    const alphas = [0.62, 0.8, 0.95];
-    const radii = [0.5, 0.62, 0.74];
-    for (let b = 0; b < 3; b++) {
-      ctx.globalAlpha = alphas[b] as number;
-      ctx.beginPath();
-      for (let i = b; i < this.mCount; i += 3) {
-        const grow = this.mgrow[i] as number;
-        if (grow < 0.04) continue;
-        const x = this.mx[i] as number;
-        const y = this.my[i] as number;
-        const r = (radii[b] as number) * grow;
-        ctx.moveTo(x + r, y);
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-      }
-      ctx.fill();
+    // Mark: additive blending so dense strokes glow and shine, bright cores stay crisp.
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < this.mCount; i++) {
+      const grow = this.mgrow[i] as number;
+      if (grow < 0.04) continue;
+      const b = i % 3;
+      const sprite = this.markSprites[b] as HTMLCanvasElement;
+      const size = (sprite.width / this.dpr) * grow;
+      const ph = this.mphase[i] as number;
+      // Slow per-dot glint: each dot brightens and dims out of step with its neighbours.
+      const glint = 0.78 + 0.22 * Math.sin(t * 1.3 + ph * 2);
+      ctx.globalAlpha = glint;
+      ctx.drawImage(sprite, (this.mx[i] as number) - size / 2, (this.my[i] as number) - size / 2, size, size);
     }
+    ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = 1;
   }
 
