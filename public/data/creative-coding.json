@@ -51,29 +51,6 @@
       }
     },
     {
-      "id": "theory-gambit-psy",
-      "title": "Theory Gambit: Psy Trance Cut",
-      "desc": "A sixty second psychedelic trance and hype cut of the Theory Gambit promo. Kinetic type played like a keyboard by the score, kaleidoscope feedback tunnels, all rendered from code.",
-      "year": 2026,
-      "poster": "assets/creative/theory-gambit-promo/poster-psy.webp",
-      "video": "assets/creative/theory-gambit-promo/theory-gambit-psy.mp4",
-      "width": 1920,
-      "height": 1080,
-      "cover": "wide",
-      "tags": [
-        "Python",
-        "NumPy",
-        "Kinetic type",
-        "Kaleidoscope",
-        "Synthesis"
-      ],
-      "about": [
-        "Directed after the Noctiluca trailer: psytrance at 150 BPM, twelve frames per beat, one clock for picture and sound. The score carries the pitch of every note, so the typography is played rather than animated.",
-        "Bells climb a staircase and each letter of \"What is a game?\" rises to its pitch. Psy bass swells the weight of the title. Arp pitch class excites rings of type. The anthem lead plays OUTSMART, OUTPLAY and OUTTHINK like a piano, low notes left and high notes right. Thirty six theories slam in on four mechanics.",
-        "Same brand system as the site: the Abyssal Liturgy ramp, Cormorant Garamond, Jost and JetBrains Mono, champagne only on glints and the mark. The psychedelia is geometry: mirror folds, video feedback, moire and a Lissajous rose that retunes to each lead note."
-      ]
-    },
-    {
       "id": "theory-gambit-promo",
       "title": "Theory Gambit: Psy Trance Cut",
       "desc": "A sixty second psychedelic trance and hype cut of the Theory Gambit promo. Kinetic type played like a keyboard by the score, kaleidoscope feedback tunnels, all rendered from code.",
