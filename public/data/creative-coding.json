@@ -52,51 +52,26 @@
     },
     {
       "id": "theory-gambit-promo",
-      "title": "Theory Gambit: The Promo",
-      "desc": "A sixty second promo for Theory Gambit. Point clouds, hypersonic type and a beat-locked techno score, all rendered from code.",
+      "title": "Theory Gambit: Psy Trance Cut",
+      "desc": "A sixty second psychedelic trance and hype cut of the Theory Gambit promo. Kinetic type played like a keyboard by the score, kaleidoscope feedback tunnels, all rendered from code.",
       "year": 2026,
       "poster": "assets/creative/theory-gambit-promo/poster.webp",
       "video": "assets/creative/theory-gambit-promo/theory-gambit-promo.mp4",
-      "width": 1920,
-      "height": 1080,
+      "width": 1280,
+      "height": 720,
       "cover": "wide",
       "tags": [
         "Python",
         "NumPy",
-        "Point clouds",
         "Kinetic type",
+        "Kaleidoscope",
         "Synthesis"
       ],
       "about": [
-        "One timeline drives picture and sound. At 120 BPM and 30 fps a beat is exactly 15 frames, so every kick, snare, arp note and impact in the score fires a visual on the very frame it sounds.",
-        "Eighteen thousand particles are pulled between shapes by exact critically damped springs: payoff tables, saddles, galaxies, the brand mark. Type slams in with tracking collapse and motion blur. The music is synthesized in NumPy: kick, rolling bass, clap, hats, arps, pads, FM bells, risers and impacts, sidechained and limited."
-      ],
-      "equations": [
-        {
-          "label": "Critically damped spring (exact step)",
-          "tex": "x(t+Δt) = x_{T} + (d + (v + ωd)Δt)e^{-ωΔt}"
-        }
-      ],
-      "specs": [
-        {
-          "label": "Output",
-          "value": "1920 x 1080, 30 fps, 60 s"
-        },
-        {
-          "label": "Tempo",
-          "value": "120 BPM, 30 bars"
-        },
-        {
-          "label": "Stack",
-          "value": "NumPy, SciPy, OpenCV, Pillow, FFmpeg"
-        }
-      ],
-      "run": "python theory_gambit_promo.py --save promo.mp4",
-      "code": {
-        "src": "assets/creative/theory-gambit-promo/theory_gambit_promo.py",
-        "filename": "theory_gambit_promo.py",
-        "language": "python"
-      }
+        "Directed after the Noctiluca trailer: psytrance at 150 BPM, twelve frames per beat, one clock for picture and sound. The score carries the pitch of every note, so the typography is played rather than animated.",
+        "Bells climb a staircase and each letter of \"What is a game?\" rises to its pitch. Psy bass swells the weight of the title. Arp pitch class excites rings of type. The anthem lead plays OUTSMART, OUTPLAY and OUTTHINK like a piano, low notes left and high notes right. Thirty six theories slam in on four mechanics.",
+        "Same brand system as the site: the Abyssal Liturgy ramp, Cormorant Garamond, Jost and JetBrains Mono, champagne only on glints and the mark. The psychedelia is geometry: mirror folds, video feedback, moire and a Lissajous rose that retunes to each lead note."
+      ]
     },
     {
       "id": "woodland-chess-promo",
