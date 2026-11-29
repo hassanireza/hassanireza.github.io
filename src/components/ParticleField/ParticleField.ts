@@ -1,19 +1,24 @@
-export interface ParticleFieldOptions {
-  particleCount?: number;
-  fontSizeFactor?: number;
-  label?: string;
-  colorText?: string;
-  colorAccent?: string;
-  colorBgFade?: string;
-  /** Vertical position of the label as a fraction of the height (default 0.48). */
-  labelY?: number;
-  /**
-   * Screen rectangles (viewport px) that should stay almost free of loose
-   * particles so text on top of them stays readable. Called now and then
-   * because the layout can change. Return [] to disable.
-   */
-  getQuietZones?: () => Rect[];
-}
+/**
+ * Home-page particle field.
+ *
+ * Two independent layers drawn on one transparent canvas:
+ *
+ *  1. DUST  - a sparse, blue-noise scattered field of slow drifting motes at
+ *     different depths. Each mote moves by itself (slow sine wander) and the
+ *     whole field is carried by a "wind" that follows the phone's tilt, with
+ *     screen wrap-around (the Doodle Jump trick). Soft feathered dimming keeps
+ *     text readable; nothing is ever teleported or hard-clipped, so there is
+ *     no visible clean rectangle.
+ *
+ *  2. MARK  - the "R . H" monogram. It owns its own particles, sampled
+ *     uniformly at random from a high-resolution glyph mask (not the first N
+ *     pixels of a coarse grid), so the letters come out evenly filled, crisp
+ *     and organic instead of sparse and pixelated.
+ *
+ * Everything is integrated with the real frame time (dt) and exponential
+ * smoothing, so motion is identical on 60 Hz and 120 Hz screens and never
+ * jitters (no per-frame random kicks, no translucent trail fills).
+ */
 
 export interface Rect {
   left: number;
@@ -22,170 +27,98 @@ export interface Rect {
   bottom: number;
 }
 
+export interface ParticleFieldOptions {
+  /** Number of loose dust motes. Default scales with screen area. */
+  ambientCount?: number;
+  /** Cap on particles forming the mark. Default scales with the glyph area. */
+  markCount?: number;
+  /** Mark font size as a fraction of min(width, height). Default 0.22. */
+  fontSizeFactor?: number;
+  label?: string;
+  /** Vertical position of the label as a fraction of the height (default 0.48). */
+  labelY?: number;
+  colorText?: string;
+  colorAccent?: string;
+  /** Screen rects (viewport px) over which dust is softly dimmed for readability. */
+  getQuietZones?: () => Rect[];
+}
+
 interface Point {
   x: number;
   y: number;
 }
 
-const MAX_DEVICE_PIXEL_RATIO = 2;
-
-class Particle {
-  x = 0;
-  y = 0;
-  tx = 0;
-  ty = 0;
-  vx = 0;
-  vy = 0;
-  size = 0;
-  baseAlpha = 0;
-  alpha = 0;
-  homed = false;
-  delay = 0;
-  color = "";
-
-  private readonly index: number;
-  private readonly width: number;
-  private readonly height: number;
-  private readonly colorText: string;
-  private readonly colorAccent: string;
-  private readonly sizeScale: number;
-
-  constructor(
-    index: number,
-    width: number,
-    height: number,
-    colorText: string,
-    colorAccent: string,
-    sizeScale: number,
-  ) {
-    this.index = index;
-    this.width = width;
-    this.height = height;
-    this.colorText = colorText;
-    this.colorAccent = colorAccent;
-    this.sizeScale = sizeScale;
-    this.reset();
-  }
-
-  reset(): void {
-    this.x = Math.random() * this.width;
-    this.y = Math.random() * this.height;
-    this.tx = this.x;
-    this.ty = this.y;
-    this.vx = 0;
-    this.vy = 0;
-    this.size = (Math.random() * 1.4 + 0.3) * this.sizeScale;
-    this.baseAlpha = Math.random() * 0.4 + 0.05;
-    this.alpha = this.baseAlpha;
-    this.homed = false;
-    this.delay = Math.random() * 120;
-    this.color = Math.random() > 0.92 ? this.colorAccent : this.colorText;
-  }
-
-  /** Moves a loose particle out of the quiet zones (used when it spawns). */
-  avoid(zones: readonly Rect[]): void {
-    if (this.homed || zones.length === 0) return;
-    for (let tries = 0; tries < 12; tries++) {
-      if (!zones.some((z) => this.x > z.left && this.x < z.right && this.y > z.top && this.y < z.bottom)) break;
-      this.x = Math.random() * this.width;
-      this.y = Math.random() * this.height;
-    }
-    this.tx = this.x;
-    this.ty = this.y;
-  }
-
-  assignTarget(points: readonly Point[]): void {
-    if (points.length === 0) return;
-    const point = points[this.index % points.length];
-    if (!point) return;
-    this.tx = point.x;
-    this.ty = point.y;
-    this.homed = true;
-  }
-
-  update(frame: number, mouse: Point, zones: readonly Rect[] = []): void {
-    if (this.homed && frame > this.delay) {
-      const ease = 0.055 + Math.random() * 0.005;
-      this.vx += (this.tx - this.x) * ease;
-      this.vy += (this.ty - this.y) * ease;
-    } else {
-      this.vx += (Math.random() - 0.5) * 0.12;
-      this.vy += (Math.random() - 0.5) * 0.12;
-    }
-
-    const dx = this.x - mouse.x;
-    const dy = this.y - mouse.y;
-    const dist = Math.sqrt(dx * dx + dy * dy);
-    const repel = 90;
-    if (dist < repel && dist > 0) {
-      const force = (repel - dist) / repel;
-      this.vx += (dx / dist) * force * 3.5;
-      this.vy += (dy / dist) * force * 3.5;
-    }
-
-    this.vx *= 0.88;
-    this.vy *= 0.88;
-    this.x += this.vx;
-    this.y += this.vy;
-
-    // Loose particles drift out of quiet zones (behind text) and fade there.
-    let quiet = false;
-    if (!this.homed) {
-      for (const z of zones) {
-        if (this.x <= z.left || this.x >= z.right || this.y <= z.top || this.y >= z.bottom) continue;
-        quiet = true;
-        const toLeft = this.x - z.left;
-        const toRight = z.right - this.x;
-        const toTop = this.y - z.top;
-        const toBottom = z.bottom - this.y;
-        const nearest = Math.min(toLeft, toRight, toTop, toBottom);
-        if (nearest === toLeft) this.vx -= 0.5;
-        else if (nearest === toRight) this.vx += 0.5;
-        else if (nearest === toTop) this.vy -= 0.5;
-        else this.vy += 0.5;
-        break;
-      }
-    }
-
-    const bright = this.homed && frame > this.delay + 40;
-    const target = quiet ? this.baseAlpha * 0.08 : bright ? this.baseAlpha * 2.2 : this.baseAlpha;
-    this.alpha += (target - this.alpha) * (quiet ? 0.2 : 0.04);
-  }
-
-  draw(ctx: CanvasRenderingContext2D): void {
-    ctx.globalAlpha = Math.min(this.alpha, 1);
-    ctx.fillStyle = this.color;
-    ctx.beginPath();
-    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-    ctx.fill();
-  }
+interface Dust {
+  x: number;
+  y: number;
+  z: number; // depth 0 (far) .. 1 (near)
+  p1: number;
+  p2: number;
+  r: number;
+  alpha: number;
+  accent: boolean;
+  dim: number; // eased readability dimming, 0..1
 }
 
+const MAX_DPR = 2;
+const MASK_SCALE = 2; // mask resolution multiplier (sub-pixel glyph detail)
+const WRAP_MARGIN = 12;
+const FEATHER = 110; // px over which dust fades out around text
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const smoothstep = (e0: number, e1: number, x: number) => {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+const ease = (dt: number, tau: number) => 1 - Math.exp(-dt / tau);
+
+type PermissionEvent = { requestPermission?: () => Promise<string> };
+
 export class ParticleField {
+  private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
-  private readonly particleCount: number;
+
+  private readonly ambientOverride?: number;
+  private readonly markOverride?: number;
   private readonly fontSizeFactor: number;
   private readonly label: string;
+  private readonly labelY: number;
   private readonly colorText: string;
   private readonly colorAccent: string;
-  private readonly colorBgFade: string;
-  private readonly labelY: number;
   private readonly getQuietZones?: () => Rect[];
-  private zones: Rect[] = [];
+  private readonly reducedMotion: boolean;
 
   private width = 0;
   private height = 0;
   private dpr = 1;
 
-  private particles: Particle[] = [];
-  private mouse: Point = { x: -999, y: -999 };
-  private frame = 0;
+  private dust: Dust[] = [];
+
+  // Mark particles, struct-of-arrays for speed.
+  private mCount = 0;
+  private mx = new Float32Array(0);
+  private my = new Float32Array(0);
+  private mtx = new Float32Array(0);
+  private mty = new Float32Array(0);
+  private mdelay = new Float32Array(0);
+  private mphase = new Float32Array(0);
+  private mgrow = new Float32Array(0);
+
+  private zones: Rect[] = [];
+  private zoneTimer = 0;
+
+  private time = 0;
+  private lastStamp = 0;
   private rafId = 0;
   private running = false;
   private destroyed = false;
-  private readonly reducedMotion: boolean;
 
-  private readonly canvas: HTMLCanvasElement;
+  private pointer: Point = { x: -9999, y: -9999 };
+  private tiltTarget: Point = { x: 0, y: 0 };
+  private tilt: Point = { x: 0, y: 0 };
+  private wind: Point = { x: 0, y: 0 };
+  private orientationOn = false;
+  private resizeTimer = 0;
 
   constructor(canvas: HTMLCanvasElement, options: ParticleFieldOptions = {}) {
     this.canvas = canvas;
@@ -193,177 +126,422 @@ export class ParticleField {
     if (!ctx) throw new Error("2D canvas context unavailable");
     this.ctx = ctx;
 
-    this.particleCount = options.particleCount ?? 1800;
+    this.ambientOverride = options.ambientCount;
+    this.markOverride = options.markCount;
     this.fontSizeFactor = options.fontSizeFactor ?? 0.22;
     this.label = options.label ?? "R \u00b7 H";
+    this.labelY = options.labelY ?? 0.48;
     this.colorText = options.colorText ?? "#e6e3da";
     this.colorAccent = options.colorAccent ?? "#7c8891";
-    this.colorBgFade = options.colorBgFade ?? "rgba(8,9,11,0.22)";
-    this.labelY = options.labelY ?? 0.48;
     this.getQuietZones = options.getQuietZones;
     this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    this.handleResize = this.handleResize.bind(this);
-    this.handleMouseMove = this.handleMouseMove.bind(this);
-    this.handleTouchMove = this.handleTouchMove.bind(this);
-    this.handleMouseLeave = this.handleMouseLeave.bind(this);
     this.loop = this.loop.bind(this);
+    this.onResize = this.onResize.bind(this);
+    this.onPointerMove = this.onPointerMove.bind(this);
+    this.onTouchMove = this.onTouchMove.bind(this);
+    this.onPointerLeave = this.onPointerLeave.bind(this);
+    this.onOrientation = this.onOrientation.bind(this);
+    this.onFirstGesture = this.onFirstGesture.bind(this);
   }
 
-  private buildMask(w: number, h: number): Point[] {
-    const off = document.createElement("canvas");
-    off.width = w;
-    off.height = h;
-    const g = off.getContext("2d");
-    if (!g) return [];
+  /* ------------------------------------------------------------------ */
+  /* Layout                                                              */
+  /* ------------------------------------------------------------------ */
 
-    const maxWidth = w * 0.82;
-    let fs = Math.min(w, h) * this.fontSizeFactor;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.font = `300 ${fs}px 'Cormorant Garamond', Georgia, serif`;
-    const measured = g.measureText(this.label).width;
-    if (measured > maxWidth) {
-      fs = fs * (maxWidth / measured);
-      g.font = `300 ${fs}px 'Cormorant Garamond', Georgia, serif`;
-    }
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = "#fff";
-    g.fillText(this.label, w * 0.5, h * this.labelY);
-
-    const data = g.getImageData(0, 0, w, h).data;
-    const pts: Point[] = [];
-    const step = 3;
-    for (let y = 0; y < h; y += step) {
-      for (let x = 0; x < w; x += step) {
-        const i = (Math.floor(y) * w + Math.floor(x)) * 4;
-        const alpha = data[i + 3];
-        if (alpha !== undefined && alpha > 60) pts.push({ x, y });
-      }
-    }
-    return pts;
-  }
-
-  private resizeDebounceId = 0;
-
-  private handleResize(): void {
-    window.clearTimeout(this.resizeDebounceId);
-    this.resizeDebounceId = window.setTimeout(() => this.applyResize(), 150);
-  }
-
-  private applyResize(): void {
+  private layout(): void {
     this.width = window.innerWidth;
     this.height = window.innerHeight;
-    this.dpr = Math.min(window.devicePixelRatio || 1, MAX_DEVICE_PIXEL_RATIO);
-
+    this.dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
     this.canvas.width = Math.round(this.width * this.dpr);
     this.canvas.height = Math.round(this.height * this.dpr);
-    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+  }
 
-    const pts = this.buildMask(this.width, this.height);
+  private rebuild(): void {
+    this.layout();
     this.refreshZones();
+    this.buildDust();
+    this.buildMark();
+  }
 
-    this.particles = [];
-    for (let i = 0; i < this.particleCount; i++) {
-      const p = new Particle(i, this.width, this.height, this.colorText, this.colorAccent, 1);
-      if (i < pts.length) p.assignTarget(pts);
-      p.avoid(this.zones);
-      this.particles.push(p);
+  /** Blue-noise-ish scatter (best-candidate sampling): random but never clumped or gridded. */
+  private buildDust(): void {
+    const w = this.width;
+    const h = this.height;
+    const count = this.ambientOverride ?? Math.round(clamp((w * h) / 3800, 70, 320));
+    const placed: Point[] = [];
+    const dust: Dust[] = [];
+    for (let i = 0; i < count; i++) {
+      let best: Point = { x: Math.random() * w, y: Math.random() * h };
+      let bestDist = -1;
+      const candidates = placed.length === 0 ? 1 : 7;
+      for (let c = 0; c < candidates; c++) {
+        const cand = { x: Math.random() * w, y: Math.random() * h };
+        let nearest = Infinity;
+        for (const q of placed) {
+          const dx = cand.x - q.x;
+          const dy = cand.y - q.y;
+          const d = dx * dx + dy * dy;
+          if (d < nearest) nearest = d;
+        }
+        if (nearest > bestDist) {
+          bestDist = nearest;
+          best = cand;
+        }
+      }
+      placed.push(best);
+      const z = Math.pow(Math.random(), 1.5);
+      dust.push({
+        x: best.x,
+        y: best.y,
+        z,
+        p1: Math.random() * Math.PI * 2,
+        p2: Math.random() * Math.PI * 2,
+        r: 0.45 + 0.95 * z,
+        alpha: 0.2 + 0.5 * z,
+        accent: Math.random() > 0.9,
+        dim: 1,
+      });
+    }
+    this.dust = dust;
+  }
+
+  /**
+   * Samples the monogram from a high-resolution glyph mask. Points are chosen
+   * uniformly at random from ALL filled mask pixels, so strokes are evenly and
+   * densely covered, with sub-pixel jitter so no grid pattern shows.
+   */
+  private buildMark(): void {
+    const w = this.width;
+    const h = this.height;
+    const S = MASK_SCALE;
+
+    let fs = Math.min(w, h) * this.fontSizeFactor;
+    const font = (size: number) => `500 ${size}px 'Cormorant Garamond', Georgia, serif`;
+
+    const probe = document.createElement("canvas").getContext("2d");
+    if (!probe) return;
+    probe.font = font(fs);
+    const maxWidth = w * 0.78;
+    const measured = probe.measureText(this.label).width;
+    if (measured > maxWidth) fs *= maxWidth / measured;
+    probe.font = font(fs);
+    const textW = Math.ceil(probe.measureText(this.label).width);
+
+    const pad = Math.ceil(fs * 0.25);
+    const boxW = textW + pad * 2;
+    const boxH = Math.ceil(fs * 1.5) + pad * 2;
+
+    const off = document.createElement("canvas");
+    off.width = boxW * S;
+    off.height = boxH * S;
+    const g = off.getContext("2d", { willReadFrequently: true });
+    if (!g) return;
+    g.scale(S, S);
+    g.font = font(fs);
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillStyle = "#fff";
+    g.strokeStyle = "#fff";
+    g.lineWidth = Math.max(0.6, fs * 0.012); // keeps hairline serifs from vanishing
+    g.lineJoin = "round";
+    g.fillText(this.label, boxW / 2, boxH / 2);
+    g.strokeText(this.label, boxW / 2, boxH / 2);
+
+    const data = g.getImageData(0, 0, off.width, off.height).data;
+    const filled: number[] = [];
+    for (let i = 3; i < data.length; i += 4) {
+      if ((data[i] as number) > 110) filled.push((i - 3) >> 2);
+    }
+    if (filled.length === 0) {
+      this.mCount = 0;
+      return;
     }
 
-    if (this.reducedMotion) this.settleAndDrawStatic();
+    const areaCss = filled.length / (S * S);
+    const wanted = this.markOverride ?? Math.round(clamp(areaCss / 3.2, 900, 2400));
+    const n = Math.min(wanted, filled.length);
+
+    // Partial Fisher-Yates: n distinct random mask pixels.
+    for (let i = 0; i < n; i++) {
+      const j = i + Math.floor(Math.random() * (filled.length - i));
+      const tmp = filled[i] as number;
+      filled[i] = filled[j] as number;
+      filled[j] = tmp;
+    }
+
+    const originX = w / 2 - boxW / 2;
+    const originY = h * this.labelY - boxH / 2;
+
+    this.mCount = n;
+    this.mx = new Float32Array(n);
+    this.my = new Float32Array(n);
+    this.mtx = new Float32Array(n);
+    this.mty = new Float32Array(n);
+    this.mdelay = new Float32Array(n);
+    this.mphase = new Float32Array(n);
+    this.mgrow = new Float32Array(n);
+
+    const spread = Math.min(w, h) * 0.55;
+    for (let i = 0; i < n; i++) {
+      const idx = filled[i] as number;
+      const px = (idx % off.width) + Math.random() - 0.5;
+      const py = Math.floor(idx / off.width) + Math.random() - 0.5;
+      const tx = originX + px / S;
+      const ty = originY + py / S;
+      this.mtx[i] = tx;
+      this.mty[i] = ty;
+      // Start scattered in a soft cloud and drift in, staggered left to right.
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.random()) * spread;
+      this.mx[i] = tx + Math.cos(a) * r;
+      this.my[i] = ty + Math.sin(a) * r * 0.8;
+      this.mdelay[i] = this.time + 0.2 + Math.random() * 0.9 + ((tx - originX) / boxW) * 0.5;
+      this.mphase[i] = Math.random() * Math.PI * 2;
+      this.mgrow[i] = 0;
+    }
   }
 
   private refreshZones(): void {
     this.zones = this.getQuietZones ? this.getQuietZones() : [];
   }
 
-  private handleMouseMove(e: MouseEvent): void {
-    this.mouse.x = e.clientX;
-    this.mouse.y = e.clientY;
+  /* ------------------------------------------------------------------ */
+  /* Input                                                               */
+  /* ------------------------------------------------------------------ */
+
+  private onPointerMove(e: MouseEvent): void {
+    this.pointer.x = e.clientX;
+    this.pointer.y = e.clientY;
   }
 
-  private handleTouchMove(e: TouchEvent): void {
-    const touch = e.touches[0];
-    if (!touch) return;
-    this.mouse.x = touch.clientX;
-    this.mouse.y = touch.clientY;
+  private onTouchMove(e: TouchEvent): void {
+    const t = e.touches[0];
+    if (!t) return;
+    this.pointer.x = t.clientX;
+    this.pointer.y = t.clientY;
   }
 
-  private handleMouseLeave(): void {
-    this.mouse.x = -999;
-    this.mouse.y = -999;
+  private onPointerLeave(): void {
+    this.pointer.x = -9999;
+    this.pointer.y = -9999;
   }
 
-  private settleAndDrawStatic(): void {
-    for (const p of this.particles) {
-      if (p.homed) {
-        p.x = p.tx;
-        p.y = p.ty;
+  /** Phone tilt -> normalised -1..1 on both axes (portrait only). */
+  private onOrientation(e: DeviceOrientationEvent): void {
+    const angle = (typeof screen !== "undefined" && screen.orientation ? screen.orientation.angle : 0) || 0;
+    if (angle !== 0 || e.gamma === null || e.beta === null) {
+      this.tiltTarget.x = 0;
+      this.tiltTarget.y = 0;
+      return;
+    }
+    this.tiltTarget.x = clamp(e.gamma / 28, -1, 1); // lean right -> drift right
+    this.tiltTarget.y = clamp((e.beta - 55) / 28, -1, 1); // more upright -> drift down
+  }
+
+  private enableOrientation(): void {
+    if (this.orientationOn) return;
+    this.orientationOn = true;
+    window.addEventListener("deviceorientation", this.onOrientation);
+  }
+
+  /** iOS only hands out motion data after a user gesture + permission. */
+  private onFirstGesture(): void {
+    window.removeEventListener("pointerup", this.onFirstGesture);
+    const doe = window.DeviceOrientationEvent as unknown as PermissionEvent | undefined;
+    if (!doe || typeof doe.requestPermission !== "function") return;
+    doe
+      .requestPermission()
+      .then((state) => {
+        if (state === "granted" && !this.destroyed) this.enableOrientation();
+      })
+      .catch(() => undefined);
+  }
+
+  private setupOrientation(): void {
+    if (typeof window.DeviceOrientationEvent === "undefined") return;
+    const doe = window.DeviceOrientationEvent as unknown as PermissionEvent;
+    if (typeof doe.requestPermission === "function") {
+      window.addEventListener("pointerup", this.onFirstGesture);
+    } else {
+      this.enableOrientation();
+    }
+  }
+
+  private onResize(): void {
+    window.clearTimeout(this.resizeTimer);
+    this.resizeTimer = window.setTimeout(() => {
+      if (this.destroyed) return;
+      const dw = Math.abs(window.innerWidth - this.width);
+      const dh = Math.abs(window.innerHeight - this.height);
+      // Mobile browser toolbars nudge innerHeight; only rebuild for a real
+      // change so nothing visibly resets.
+      if (dw > 1 || dh > 120) this.rebuild();
+      else this.layout();
+    }, 160);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Frame                                                               */
+  /* ------------------------------------------------------------------ */
+
+  private step(dt: number): void {
+    this.time += dt;
+    const t = this.time;
+
+    // Smooth the tilt, then build the wind: a slow self-driven breeze plus the tilt.
+    const kTilt = ease(dt, 0.7);
+    this.tilt.x += (this.tiltTarget.x - this.tilt.x) * kTilt;
+    this.tilt.y += (this.tiltTarget.y - this.tilt.y) * kTilt;
+    const windTargetX = Math.cos(t * 0.045) * 0.28 + this.tilt.x;
+    const windTargetY = Math.sin(t * 0.037) * 0.22 + this.tilt.y;
+    const kWind = ease(dt, 1.1);
+    this.wind.x += (windTargetX - this.wind.x) * kWind;
+    this.wind.y += (windTargetY - this.wind.y) * kWind;
+
+    this.zoneTimer += dt;
+    if (this.zoneTimer > 0.8) {
+      this.zoneTimer = 0;
+      this.refreshZones();
+    }
+
+    const w = this.width;
+    const h = this.height;
+
+    // Dust
+    const kDim = ease(dt, 0.35);
+    for (const d of this.dust) {
+      const speed = 0.35 + 0.9 * d.z;
+      const vx = (this.wind.x * 52 + Math.sin(t * 0.21 + d.p1) * 7) * speed;
+      const vy = (this.wind.y * 52 + Math.cos(t * 0.17 + d.p2) * 7) * speed;
+      d.x += vx * dt;
+      d.y += vy * dt;
+      if (d.x < -WRAP_MARGIN) d.x += w + WRAP_MARGIN * 2;
+      else if (d.x > w + WRAP_MARGIN) d.x -= w + WRAP_MARGIN * 2;
+      if (d.y < -WRAP_MARGIN) d.y += h + WRAP_MARGIN * 2;
+      else if (d.y > h + WRAP_MARGIN) d.y -= h + WRAP_MARGIN * 2;
+
+      let dim = 1;
+      for (const z of this.zones) {
+        const dx = Math.max(z.left - d.x, 0, d.x - z.right);
+        const dy = Math.max(z.top - d.y, 0, d.y - z.bottom);
+        const dist = Math.hypot(dx, dy);
+        dim = Math.min(dim, 0.12 + 0.88 * smoothstep(0, FEATHER, dist));
       }
-      p.alpha = p.homed ? p.baseAlpha * 2.2 : p.baseAlpha;
+      d.dim += (dim - d.dim) * kDim;
     }
-    // colorBgFade is a translucent fade meant to accumulate over many
-    // animated frames - for a single static frame that would leave a
-    // dim, half-cleared canvas, so clear to fully transparent instead.
-    this.ctx.clearRect(0, 0, this.width, this.height);
-    for (const p of this.particles) {
-      p.draw(this.ctx);
+
+    // Mark
+    const kSettle = ease(dt, 0.45);
+    const kGrow = ease(dt, 0.5);
+    const offX = this.tilt.x * 7;
+    const offY = this.tilt.y * 7;
+    const px = this.pointer.x;
+    const py = this.pointer.y;
+    const repel = 80;
+    for (let i = 0; i < this.mCount; i++) {
+      if (t < (this.mdelay[i] as number)) continue;
+      const ph = this.mphase[i] as number;
+      let tx = (this.mtx[i] as number) + offX + Math.sin(t * 0.9 + ph) * 0.55;
+      let ty = (this.mty[i] as number) + offY + Math.cos(t * 0.8 + ph * 1.3) * 0.55;
+
+      const dx = tx - px;
+      const dy = ty - py;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < repel * repel && d2 > 0.01) {
+        const dist = Math.sqrt(d2);
+        const f = 1 - dist / repel;
+        const push = f * f * 26;
+        tx += (dx / dist) * push;
+        ty += (dy / dist) * push;
+      }
+
+      this.mx[i] = (this.mx[i] as number) + (tx - (this.mx[i] as number)) * kSettle;
+      this.my[i] = (this.my[i] as number) + (ty - (this.my[i] as number)) * kSettle;
+      this.mgrow[i] = (this.mgrow[i] as number) + (1 - (this.mgrow[i] as number)) * kGrow;
     }
-    this.ctx.globalAlpha = 1;
   }
 
-  private loop(): void {
-    if (!this.running) return;
-    this.ctx.fillStyle = this.colorBgFade;
-    this.ctx.fillRect(0, 0, this.width, this.height);
-    // Text can settle into place after the first frame, so re-measure now and then.
-    if (this.frame % 45 === 0) this.refreshZones();
-    for (const p of this.particles) {
-      p.update(this.frame, this.mouse, this.zones);
-      p.draw(this.ctx);
+  private draw(): void {
+    const ctx = this.ctx;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.clearRect(0, 0, this.width, this.height);
+    const t = this.time;
+
+    // Dust
+    for (const d of this.dust) {
+      const twinkle = 0.78 + 0.22 * Math.sin(t * 0.8 + d.p1 * 3);
+      const a = d.alpha * d.dim * twinkle;
+      if (a < 0.01) continue;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = d.accent ? this.colorAccent : this.colorText;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fill();
     }
-    this.ctx.globalAlpha = 1;
-    this.frame++;
+
+    // Mark: three batched passes (size/brightness buckets).
+    ctx.fillStyle = this.colorText;
+    const alphas = [0.62, 0.8, 0.95];
+    const radii = [0.5, 0.62, 0.74];
+    for (let b = 0; b < 3; b++) {
+      ctx.globalAlpha = alphas[b] as number;
+      ctx.beginPath();
+      for (let i = b; i < this.mCount; i += 3) {
+        const grow = this.mgrow[i] as number;
+        if (grow < 0.04) continue;
+        const x = this.mx[i] as number;
+        const y = this.my[i] as number;
+        const r = (radii[b] as number) * grow;
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  private loop(stamp: number): void {
+    if (!this.running) return;
+    const now = stamp / 1000;
+    const dt = this.lastStamp === 0 ? 1 / 60 : clamp(now - this.lastStamp, 0, 1 / 15);
+    this.lastStamp = now;
+    this.step(dt);
+    this.draw();
     this.rafId = requestAnimationFrame(this.loop);
   }
 
   async start(): Promise<void> {
-    window.addEventListener("resize", this.handleResize);
-    window.addEventListener("mousemove", this.handleMouseMove);
-    window.addEventListener("touchmove", this.handleTouchMove, { passive: true });
-    window.addEventListener("mouseleave", this.handleMouseLeave);
+    if (this.reducedMotion) return; // the canvas is hidden for these users
 
-    // Explicitly request the exact family/weight used in buildMask().
-    // document.fonts.ready only waits for loads already in flight - a
-    // canvas measureText() call is itself what first triggers a font
-    // load, so without this, applyResize() below can race that load
-    // and measure against the Georgia fallback instead on a cold
-    // cache. That made the particle-formed label come out a different
-    // size on some page loads/back-forward navigations than others.
-    await Promise.all([document.fonts.load("300 16px 'Cormorant Garamond'"), document.fonts.ready]);
+    window.addEventListener("resize", this.onResize);
+    window.addEventListener("mousemove", this.onPointerMove);
+    window.addEventListener("touchmove", this.onTouchMove, { passive: true });
+    window.addEventListener("touchend", this.onPointerLeave);
+    window.addEventListener("mouseleave", this.onPointerLeave);
+    this.setupOrientation();
+
+    // Request the exact face/weight the mask uses, so the glyph is measured
+    // against the real font and not the fallback on a cold cache.
+    await Promise.all([document.fonts.load("500 16px 'Cormorant Garamond'"), document.fonts.ready]);
     if (this.destroyed) return;
-    this.applyResize();
 
-    if (this.reducedMotion) {
-      // applyResize() already calls settleAndDrawStatic() when
-      // reducedMotion is true - no rAF loop started at all for these
-      // users, so there's zero ongoing cost, not just reduced motion.
-      return;
-    }
-
+    this.rebuild();
     this.running = true;
-    this.loop();
+    this.rafId = requestAnimationFrame(this.loop);
   }
 
   destroy(): void {
     this.destroyed = true;
     this.running = false;
     cancelAnimationFrame(this.rafId);
-    window.clearTimeout(this.resizeDebounceId);
-    window.removeEventListener("resize", this.handleResize);
-    window.removeEventListener("mousemove", this.handleMouseMove);
-    window.removeEventListener("touchmove", this.handleTouchMove);
-    window.removeEventListener("mouseleave", this.handleMouseLeave);
+    window.clearTimeout(this.resizeTimer);
+    window.removeEventListener("resize", this.onResize);
+    window.removeEventListener("mousemove", this.onPointerMove);
+    window.removeEventListener("touchmove", this.onTouchMove);
+    window.removeEventListener("touchend", this.onPointerLeave);
+    window.removeEventListener("mouseleave", this.onPointerLeave);
+    window.removeEventListener("pointerup", this.onFirstGesture);
+    window.removeEventListener("deviceorientation", this.onOrientation);
   }
 }

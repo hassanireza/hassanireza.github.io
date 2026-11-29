@@ -3,13 +3,13 @@ import { ParticleField, type Rect } from "./ParticleField";
 import "./ParticleCanvas.css";
 
 const PHONE = "(max-width: 600px)";
-// Text blocks on the home page (.bar is the whole link footer; .links is display: contents on phones) that must stay readable on top of the particles.
+// Text blocks on the home page. .bar is the whole link footer (.links is
+// display: contents on phones, so it has no box of its own).
 const TEXT_SELECTOR = ".name-block, .bar";
-const ZONE_PADDING = 14;
+const ZONE_PADDING = 8;
 
-/** On phones the name, summary and link grid sit over the field; keep those areas nearly empty. */
-function quietZones(): Rect[] {
-  if (!window.matchMedia(PHONE).matches) return [];
+/** Where text sits; dust fades out softly around these rects (no hard edges). */
+function textZones(): Rect[] {
   return Array.from(document.querySelectorAll<HTMLElement>(TEXT_SELECTOR))
     .map((el) => el.getBoundingClientRect())
     .filter((r) => r.width > 0 && r.height > 0)
@@ -30,11 +30,10 @@ export default function ParticleCanvas() {
 
     const phone = window.matchMedia(PHONE).matches;
     const field = new ParticleField(canvas, {
-      // Fewer particles on phones, and the R · H mark moved up into the empty
-      // space above the text so it no longer sits behind the name.
-      particleCount: phone ? 900 : undefined,
+      // On phones the mark is larger and sits in the empty space above the text.
+      fontSizeFactor: phone ? 0.3 : undefined,
       labelY: phone ? 0.27 : undefined,
-      getQuietZones: quietZones,
+      getQuietZones: textZones,
     });
     field.start();
 
