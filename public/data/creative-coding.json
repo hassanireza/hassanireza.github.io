@@ -71,7 +71,13 @@
         "Directed after the Noctiluca trailer: psytrance at 150 BPM, twelve frames per beat, one clock for picture and sound. The score carries the pitch of every note, so the typography is played rather than animated.",
         "Bells climb a staircase and each letter of \"What is a game?\" rises to its pitch. Psy bass swells the weight of the title. Arp pitch class excites rings of type. The anthem lead plays OUTSMART, OUTPLAY and OUTTHINK like a piano, low notes left and high notes right. Thirty six theories slam in on four mechanics.",
         "Same brand system as the site: the Abyssal Liturgy ramp, Cormorant Garamond, Jost and JetBrains Mono, champagne only on glints and the mark. The psychedelia is geometry: mirror folds, video feedback, moire and a Lissajous rose that retunes to each lead note."
-      ]
+      ],
+      "run": "python theory_gambit_psy.py --save theory-gambit-promo.mp4",
+      "code": {
+        "src": "assets/creative/theory-gambit-promo/tgp_scenes.py",
+        "filename": "tgp_scenes.py",
+        "language": "python"
+      }
     },
     {
       "id": "woodland-chess-promo",
