@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { useGitHubAuth } from "../../../lib/admin/useGitHubAuth";
-import { GitHubApiError, assertSignedIn, getFileSha, putBinaryFile } from "../../../lib/admin/githubApi";
+import { GitHubApiError, getFileSha, putBinaryFile } from "../../../lib/admin/githubApi";
 import { commit } from "../../../lib/admin/commitMessages";
 import { convertToWebp, slugifyFilename, slugifyId, type ConvertedImage } from "./imageToWebp";
 import type { Category, Project } from "../../../types/project";
@@ -96,7 +96,6 @@ export default function ProjectForm({ categories, editing, onCancelEdit, onSubmi
 
     setSaving(true);
     try {
-      await assertSignedIn(token);
       // The id (and therefore the image filename) is derived from the
       // title once, at creation, and never changes again - so renaming a
       // project later doesn't orphan its image or need a rename dance.

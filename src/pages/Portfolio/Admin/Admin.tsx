@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useGitHubAuth } from "../../../lib/admin/useGitHubAuth";
-import { GitHubApiError, getFile, putTextFile } from "../../../lib/admin/githubApi";
+import { GitHubApiError, getFile, updateTextFile } from "../../../lib/admin/githubApi";
 import AdminAuthGate from "../../../lib/admin/AdminAuthGate";
 import ProjectList from "./ProjectList";
 import ProjectForm from "./ProjectForm";
@@ -90,11 +90,15 @@ export default function Admin() {
     if (!token) return;
     setSaveError(null);
     try {
-      const latest = await getFile(token, "public/data/projects.json");
-      const current: Project[] = latest ? JSON.parse(latest.content) : projectsFile?.data ?? [];
-      const sha = latest?.sha ?? projectsFile?.sha;
-      const next = updater(current);
-      await putTextFile(token, "public/data/projects.json", JSON.stringify(next, null, 2), commitMessage, sha);
+      await updateTextFile(
+        token,
+        "public/data/projects.json",
+        (raw) => {
+          const current: Project[] = raw ? JSON.parse(raw) : projectsFile?.data ?? [];
+          return JSON.stringify(updater(current), null, 2);
+        },
+        commitMessage,
+      );
       await loadData();
     } catch (err) {
       const message = err instanceof GitHubApiError ? err.message : "Check your connection and try again.";
@@ -113,10 +117,15 @@ export default function Admin() {
     if (!token) return;
     setSaveError(null);
     try {
-      const latest = await getFile(token, CREATIVE_DATA_PATH);
-      const current = latest ? normalizeCreative(JSON.parse(latest.content)) : FALLBACK_CREATIVE;
-      const next = updater(current);
-      await putTextFile(token, CREATIVE_DATA_PATH, JSON.stringify(next, null, 2) + "\n", commitMessage, latest?.sha);
+      await updateTextFile(
+        token,
+        CREATIVE_DATA_PATH,
+        (raw) => {
+          const current = raw ? normalizeCreative(JSON.parse(raw)) : FALLBACK_CREATIVE;
+          return JSON.stringify(updater(current), null, 2) + "\n";
+        },
+        commitMessage,
+      );
       await loadData();
     } catch (err) {
       const message = err instanceof GitHubApiError ? err.message : "Check your connection and try again.";
@@ -205,9 +214,7 @@ export default function Admin() {
     if (!token) return;
     setSaveError(null);
     try {
-      const latest = await getFile(token, "public/data/categories.json");
-      const sha = latest?.sha ?? categoriesFile?.sha;
-      await putTextFile(token, "public/data/categories.json", JSON.stringify(next, null, 2), commitMessage, sha);
+      await updateTextFile(token, "public/data/categories.json", () => JSON.stringify(next, null, 2), commitMessage);
       await loadData();
     } catch (err) {
       const message = err instanceof GitHubApiError ? err.message : "Check your connection and try again.";
@@ -226,23 +233,25 @@ export default function Admin() {
     if (!token) return;
     setSaveError(null);
     try {
-      const latest = await getFile(token, "public/data/categories.json");
-      const current: Category[] = latest ? JSON.parse(latest.content) : categoriesFile?.data ?? [];
-      const sha = latest?.sha ?? categoriesFile?.sha;
-      const from = current.findIndex((c) => c.id === id);
-      if (from === -1) return;
-      const to =
-        target === "top" ? 0 : target === "bottom" ? current.length - 1 : target === "up" ? from - 1 : from + 1;
-      if (to < 0 || to >= current.length || to === from) return;
-      const next = [...current];
-      const [moved] = next.splice(from, 1);
-      next.splice(to, 0, moved);
-      await putTextFile(
+      await updateTextFile(
         token,
         "public/data/categories.json",
-        JSON.stringify(next, null, 2),
-        commit.sectionMoved(moved.label, target === "top" ? "to the top" : target === "bottom" ? "to the bottom" : target),
-        sha,
+        (raw) => {
+          const current: Category[] = raw ? JSON.parse(raw) : categoriesFile?.data ?? [];
+          const from = current.findIndex((c) => c.id === id);
+          if (from === -1) return null;
+          const to =
+            target === "top" ? 0 : target === "bottom" ? current.length - 1 : target === "up" ? from - 1 : from + 1;
+          if (to < 0 || to >= current.length || to === from) return null;
+          const next = [...current];
+          const [moved] = next.splice(from, 1);
+          next.splice(to, 0, moved);
+          return JSON.stringify(next, null, 2);
+        },
+        commit.sectionMoved(
+          categoriesFile?.data.find((c) => c.id === id)?.label ?? id,
+          target === "top" ? "to the top" : target === "bottom" ? "to the bottom" : target,
+        ),
       );
       await loadData();
     } catch (err) {
@@ -254,16 +263,10 @@ export default function Admin() {
 
   async function saveConfig(next: SiteConfig) {
     const token = getToken();
-    if (!token || !configFile) return;
+    if (!token) return;
     setSaveError(null);
     try {
-      await putTextFile(
-        token,
-        "public/data/site-config.json",
-        JSON.stringify(next, null, 2),
-        commit.siteSettings(),
-        configFile.sha,
-      );
+      await updateTextFile(token, "public/data/site-config.json", () => JSON.stringify(next, null, 2), commit.siteSettings());
       await loadData();
     } catch (err) {
       const message = err instanceof GitHubApiError ? err.message : "Check your connection and try again.";
