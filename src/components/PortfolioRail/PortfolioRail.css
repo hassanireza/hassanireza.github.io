@@ -47,6 +47,8 @@
 }
 
 .pf-rail-map svg {
+  display: block;
+  flex: 0 0 auto;
   width: 12px;
   height: 12px;
   fill: currentColor;
@@ -148,9 +150,11 @@
   }
 
   .pf-rail-map {
+    justify-content: center;
+    gap: 0;
     min-height: 52px;
     min-width: 52px;
-    padding: 0 0.9rem;
+    padding: 0;
     border-radius: 22px;
   }
 
