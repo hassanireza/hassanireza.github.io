@@ -89,6 +89,7 @@ export default function ProjectCard({ project, number, feature = false, stagger 
   return (
     <article
       ref={revealRef}
+      id={`work-${project.id}`}
       className={`pf-card${feature ? " is-feature" : ""}${visible ? " is-visible" : ""}`}
       style={{ ["--pf-stagger" as string]: stagger }}
     >
