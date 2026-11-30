@@ -1,23 +1,31 @@
 /**
- * Home-page particle field.
+ * Home-page particle field - "gold dust".
  *
- * Two independent layers drawn on one transparent canvas:
+ * Two layers on one transparent canvas, drawn with the SAME gold particles
+ * so the background dust and the R . H monogram read as one material:
  *
- *  1. DUST  - a sparse, blue-noise scattered field of slow drifting motes at
- *     different depths. Each mote moves by itself (slow sine wander) and the
- *     whole field is carried by a "wind" that follows the phone's tilt, with
- *     screen wrap-around (the Doodle Jump trick). Soft feathered dimming keeps
- *     text readable; nothing is ever teleported or hard-clipped, so there is
- *     no visible clean rectangle.
+ *  1. DUST  - a drifting field of gold motes at different depths. A "wind"
+ *     carried by the phone's tilt (or the finger / mouse when there is no
+ *     motion sensor) pushes it around with screen wrap-around.
  *
- *  2. MARK  - the "R . H" monogram. It owns its own particles, sampled
- *     uniformly at random from a high-resolution glyph mask (not the first N
- *     pixels of a coarse grid), so the letters come out evenly filled, crisp
- *     and organic instead of sparse and pixelated.
+ *  2. MARK  - the monogram. Its particles are sampled from a high-resolution
+ *     glyph mask (about 40% on the glyph outline, so edges are razor sharp)
+ *     and are pulled in by a magnetic spring: weak at first so they sweep in
+ *     along curved arcs, then violently strong so they snap onto the glyph,
+ *     overshoot a hair and flash as they lock. Touch or a mouse pushes them
+ *     away; the same spring pulls them back.
  *
- * Everything is integrated with the real frame time (dt) and exponential
- * smoothing, so motion is identical on 60 Hz and 120 Hz screens and never
- * jitters (no per-frame random kicks, no translucent trail fills).
+ * Lighting: every particle owns a tiny random "facet" normal. A light vector
+ * (driven by tilt, finger, or a slow auto sweep) is dotted with it, so gold
+ * flecks catch and lose the light individually, like gold leaf. A travelling
+ * highlight band sweeps over everything now and then.
+ *
+ * Sharpness: sprites are rendered once at device resolution and blitted at
+ * whole device pixels with no scaling, so no dot is ever bilinear-blurred.
+ *
+ * iOS: motion data needs requestPermission() from inside a real tap handler.
+ * We listen for touchend/click (not pointerup, which Safari does not accept
+ * as a permission gesture) and re-arm if the browser rejects the attempt.
  */
 
 export interface Rect {
@@ -27,20 +35,26 @@ export interface Rect {
   bottom: number;
 }
 
+export type MotionState = "unsupported" | "needs-tap" | "granted" | "denied";
+
 export interface ParticleFieldOptions {
-  /** Number of loose dust motes. Default scales with screen area. */
+  /** Number of dust motes. Default scales with screen area. */
   ambientCount?: number;
   /** Cap on particles forming the mark. Default scales with the glyph area. */
   markCount?: number;
-  /** Mark font size as a fraction of min(width, height). Default 0.22. */
+  /** Mark font size as a fraction of min(width, height). */
   fontSizeFactor?: number;
+  /** Widest the mark may get, as a fraction of the screen width. */
+  maxWidthFactor?: number;
   label?: string;
-  /** Vertical position of the label as a fraction of the height (default 0.48). */
+  /** Vertical centre of the mark as a fraction of the height. */
   labelY?: number;
-  colorText?: string;
-  colorAccent?: string;
   /** Screen rects (viewport px) over which dust is softly dimmed for readability. */
   getQuietZones?: () => Rect[];
+  /** Fired when the motion-sensor state changes (drives the "tap, then tilt" cue). */
+  onMotionState?: (state: MotionState) => void;
+  /** Fired about 30x per second with the light direction (-1..1) for text sheen. */
+  onLight?: (lx: number, ly: number) => void;
 }
 
 interface Point {
@@ -54,18 +68,26 @@ interface Dust {
   z: number; // depth 0 (far) .. 1 (near)
   p1: number;
   p2: number;
-  r: number;
-  level: number; // index into the dust sprite set
-  alpha: number;
-  accent: boolean;
+  size: number;
+  nx: number; // facet normal
+  ny: number;
+  flare: boolean;
   dim: number; // eased readability dimming, 0..1
 }
 
-// iPhones render at 3x; capping at 2 upscaled the canvas and made every dot soft.
+type PermissionEvent = { requestPermission?: () => Promise<string> };
+
+// iPhones render at 3x; capping lower would upscale the canvas and soften every dot.
 const MAX_DPR = 3;
-const MASK_SCALE = 2; // mask resolution multiplier (sub-pixel glyph detail)
+const MASK_SCALE = 3; // glyph mask resolution multiplier
 const WRAP_MARGIN = 12;
 const FEATHER = 110; // px over which dust fades out around text
+const LEVELS = 10; // brightness steps per gold sprite
+const EDGE_SHARE = 0.4; // fraction of mark particles placed on the glyph outline
+const FLARE_SIZE = 18; // css px
+
+const MARK_RADII = [0.42, 0.58, 0.78]; // css px
+const DUST_RADII = [0.46, 0.62, 0.84, 1.1];
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const smoothstep = (e0: number, e1: number, x: number) => {
@@ -74,7 +96,31 @@ const smoothstep = (e0: number, e1: number, x: number) => {
 };
 const ease = (dt: number, tau: number) => 1 - Math.exp(-dt / tau);
 
-type PermissionEvent = { requestPermission?: () => Promise<string> };
+type RGB = [number, number, number];
+const GOLD_STOPS: RGB[] = [
+  [38, 24, 6], // deep bronze shadow
+  [88, 58, 14],
+  [152, 106, 28],
+  [214, 162, 54],
+  [246, 210, 122],
+  [255, 247, 216], // champagne highlight
+];
+
+function goldAt(t: number): RGB {
+  const f = clamp(t, 0, 1) * (GOLD_STOPS.length - 1);
+  const i = Math.min(GOLD_STOPS.length - 2, Math.floor(f));
+  const k = f - i;
+  const a = GOLD_STOPS[i] as RGB;
+  const b = GOLD_STOPS[i + 1] as RGB;
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+}
+
+const mix = (a: RGB, b: RGB, k: number): RGB => [
+  a[0] + (b[0] - a[0]) * k,
+  a[1] + (b[1] - a[1]) * k,
+  a[2] + (b[2] - a[2]) * k,
+];
+const css = (c: RGB, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
 
 export class ParticleField {
   private readonly canvas: HTMLCanvasElement;
@@ -83,11 +129,12 @@ export class ParticleField {
   private readonly ambientOverride?: number;
   private readonly markOverride?: number;
   private readonly fontSizeFactor: number;
+  private readonly maxWidthFactor: number;
   private readonly label: string;
   private readonly labelY: number;
-  private readonly colorText: string;
-  private readonly colorAccent: string;
   private readonly getQuietZones?: () => Rect[];
+  private readonly onMotionState?: (state: MotionState) => void;
+  private readonly onLight?: (lx: number, ly: number) => void;
   private readonly reducedMotion: boolean;
 
   private width = 0;
@@ -100,18 +147,26 @@ export class ParticleField {
   private mCount = 0;
   private mx = new Float32Array(0);
   private my = new Float32Array(0);
+  private mvx = new Float32Array(0);
+  private mvy = new Float32Array(0);
   private mtx = new Float32Array(0);
   private mty = new Float32Array(0);
   private mdelay = new Float32Array(0);
   private mphase = new Float32Array(0);
-  private mgrow = new Float32Array(0);
+  private mnx = new Float32Array(0);
+  private mny = new Float32Array(0);
+  private mappear = new Float32Array(0);
+  private mflash = new Float32Array(0);
+  private msize = new Uint8Array(0);
+  private marrived = new Uint8Array(0);
+  private mflare = new Uint8Array(0);
+  private box = { x: 0, y: 0, w: 1, h: 1 };
+  private formedAt = 0; // time when the formation is basically done (for the intro sweep)
 
-  // Pre-rendered dot sprites (crisp bright core + soft halo), built per DPR.
-  private markSprites: HTMLCanvasElement[] = [];
-  private dustSprites: HTMLCanvasElement[] = [];
-  private accentSprites: HTMLCanvasElement[] = [];
-  private markRadii = [0.5, 0.62, 0.76];
-  private dustRadii = [0.5, 0.75, 1.0, 1.3];
+  // Sprites: [size][level]
+  private markSprites: HTMLCanvasElement[][] = [];
+  private dustSprites: HTMLCanvasElement[][] = [];
+  private flareSprite: HTMLCanvasElement | null = null;
 
   private zones: Rect[] = [];
   private zoneTimer = 0;
@@ -121,12 +176,29 @@ export class ParticleField {
   private rafId = 0;
   private running = false;
   private destroyed = false;
+  private frame = 0;
 
+  // Input
   private pointer: Point = { x: -9999, y: -9999 };
+  private pointerActive = false;
+  private flick: Point = { x: 0, y: 0 };
   private tiltTarget: Point = { x: 0, y: 0 };
   private tilt: Point = { x: 0, y: 0 };
   private wind: Point = { x: 0, y: 0 };
+  private light: Point = { x: -0.6, y: -0.8 };
+
+  // Motion sensor
+  private motion: MotionState = "unsupported";
   private orientationOn = false;
+  private sensorLive = false;
+  private hasBase = false;
+  private baseBeta = 0;
+  private baseGamma = 0;
+  private rawBeta = 0;
+  private rawGamma = 0;
+  private sensor: Point = { x: 0, y: 0 };
+  private lastAngle = 0;
+
   private resizeTimer = 0;
 
   constructor(canvas: HTMLCanvasElement, options: ParticleFieldOptions = {}) {
@@ -137,21 +209,93 @@ export class ParticleField {
 
     this.ambientOverride = options.ambientCount;
     this.markOverride = options.markCount;
-    this.fontSizeFactor = options.fontSizeFactor ?? 0.22;
+    this.fontSizeFactor = options.fontSizeFactor ?? 0.3;
+    this.maxWidthFactor = options.maxWidthFactor ?? 0.8;
     this.label = options.label ?? "R \u00b7 H";
-    this.labelY = options.labelY ?? 0.48;
-    this.colorText = options.colorText ?? "#e6e3da";
-    this.colorAccent = options.colorAccent ?? "#7c8891";
+    this.labelY = options.labelY ?? 0.45;
     this.getQuietZones = options.getQuietZones;
+    this.onMotionState = options.onMotionState;
+    this.onLight = options.onLight;
     this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     this.loop = this.loop.bind(this);
     this.onResize = this.onResize.bind(this);
     this.onPointerMove = this.onPointerMove.bind(this);
-    this.onTouchMove = this.onTouchMove.bind(this);
-    this.onPointerLeave = this.onPointerLeave.bind(this);
+    this.onPointerDown = this.onPointerDown.bind(this);
+    this.onPointerUp = this.onPointerUp.bind(this);
     this.onOrientation = this.onOrientation.bind(this);
-    this.onFirstGesture = this.onFirstGesture.bind(this);
+    this.onGesture = this.onGesture.bind(this);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Sprites                                                             */
+  /* ------------------------------------------------------------------ */
+
+  /**
+   * One gold fleck: a hard-edged disc shaded like a tiny metal bead (bright
+   * specular spot toward the upper left, darker bronze rim) at one of LEVELS
+   * brightness steps. Rendered at device resolution.
+   */
+  private makeGold(cssRadius: number, level: number): HTMLCanvasElement {
+    const r = Math.max(0.85, cssRadius * this.dpr);
+    const px = Math.ceil(r * 2) + 4;
+    const c = document.createElement("canvas");
+    c.width = px;
+    c.height = px;
+    const g = c.getContext("2d");
+    if (!g) return c;
+    const mid = px / 2;
+    const base = goldAt(level / (LEVELS - 1));
+    const hi = mix(base, [255, 250, 226], 0.58);
+    const rim = mix(base, [26, 16, 4], 0.5);
+    const grad = g.createRadialGradient(mid - r * 0.32, mid - r * 0.36, 0, mid, mid, r);
+    grad.addColorStop(0, css(hi));
+    grad.addColorStop(0.5, css(base));
+    grad.addColorStop(1, css(rim));
+    g.fillStyle = grad;
+    g.beginPath();
+    g.arc(mid, mid, r, 0, Math.PI * 2);
+    g.fill();
+    return c;
+  }
+
+  /** Four-point star flare, drawn additively on the brightest flecks. */
+  private makeFlare(): HTMLCanvasElement {
+    const px = Math.ceil(FLARE_SIZE * this.dpr);
+    const c = document.createElement("canvas");
+    c.width = px;
+    c.height = px;
+    const g = c.getContext("2d");
+    if (!g) return c;
+    const mid = px / 2;
+    const glow = g.createRadialGradient(mid, mid, 0, mid, mid, mid * 0.5);
+    glow.addColorStop(0, "rgba(255,232,160,0.55)");
+    glow.addColorStop(1, "rgba(255,232,160,0)");
+    g.fillStyle = glow;
+    g.fillRect(0, 0, px, px);
+
+    const line = Math.max(1, Math.round(this.dpr * 0.8));
+    const beam = (horizontal: boolean, alpha: number) => {
+      const half = mid;
+      const grad = horizontal
+        ? g.createLinearGradient(mid - half, 0, mid + half, 0)
+        : g.createLinearGradient(0, mid - half, 0, mid + half);
+      grad.addColorStop(0, "rgba(255,240,190,0)");
+      grad.addColorStop(0.5, `rgba(255,244,205,${alpha})`);
+      grad.addColorStop(1, "rgba(255,240,190,0)");
+      g.fillStyle = grad;
+      if (horizontal) g.fillRect(mid - half, Math.round(mid - line / 2), half * 2, line);
+      else g.fillRect(Math.round(mid - line / 2), mid - half, line, half * 2);
+    };
+    beam(true, 0.95);
+    beam(false, 0.95);
+    return c;
+  }
+
+  private buildSprites(): void {
+    this.markSprites = MARK_RADII.map((r) => Array.from({ length: LEVELS }, (_, l) => this.makeGold(r, l)));
+    this.dustSprites = DUST_RADII.map((r) => Array.from({ length: LEVELS }, (_, l) => this.makeGold(r, l)));
+    this.flareSprite = this.makeFlare();
   }
 
   /* ------------------------------------------------------------------ */
@@ -166,67 +310,26 @@ export class ParticleField {
     this.canvas.height = Math.round(this.height * this.dpr);
   }
 
-  /**
-   * One dot = hard bright core + a faint halo. Drawn with drawImage from a
-   * sprite rendered at device resolution, so edges stay razor sharp and the
-   * glow costs nothing per frame.
-   */
-  private makeSprite(radius: number, color: string, haloAlpha: number): HTMLCanvasElement {
-    const reach = 3.2; // halo radius in multiples of the core radius
-    const sizeCss = radius * reach * 2;
-    const px = Math.max(4, Math.ceil(sizeCss * this.dpr));
-    const c = document.createElement("canvas");
-    c.width = px;
-    c.height = px;
-    const g = c.getContext("2d");
-    if (!g) return c;
-    const mid = px / 2;
-    const coreR = radius * this.dpr;
-
-    const halo = g.createRadialGradient(mid, mid, coreR * 0.6, mid, mid, mid);
-    halo.addColorStop(0, this.withAlpha(color, haloAlpha));
-    halo.addColorStop(1, this.withAlpha(color, 0));
-    g.fillStyle = halo;
-    g.fillRect(0, 0, px, px);
-
-    g.fillStyle = color;
-    g.beginPath();
-    g.arc(mid, mid, coreR, 0, Math.PI * 2);
-    g.fill();
-    return c;
-  }
-
-  private withAlpha(hex: string, a: number): string {
-    const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
-    if (!m) return hex;
-    return `rgba(${parseInt(m[1] as string, 16)},${parseInt(m[2] as string, 16)},${parseInt(m[3] as string, 16)},${a})`;
-  }
-
-  private buildSprites(): void {
-    this.markSprites = this.markRadii.map((r) => this.makeSprite(r, this.colorText, 0.24));
-    this.dustSprites = this.dustRadii.map((r) => this.makeSprite(r, this.colorText, 0.22));
-    this.accentSprites = this.dustRadii.map((r) => this.makeSprite(r, this.colorAccent, 0.22));
-  }
-
   private rebuild(): void {
     this.layout();
     this.buildSprites();
     this.refreshZones();
     this.buildDust();
     this.buildMark();
+    if (this.reducedMotion) this.settleInstantly();
   }
 
   /** Blue-noise-ish scatter (best-candidate sampling): random but never clumped or gridded. */
   private buildDust(): void {
     const w = this.width;
     const h = this.height;
-    const count = this.ambientOverride ?? Math.round(clamp((w * h) / 3800, 70, 320));
+    const count = this.ambientOverride ?? Math.round(clamp((w * h) / 1500, 170, 600));
     const placed: Point[] = [];
     const dust: Dust[] = [];
     for (let i = 0; i < count; i++) {
       let best: Point = { x: Math.random() * w, y: Math.random() * h };
       let bestDist = -1;
-      const candidates = placed.length === 0 ? 1 : 7;
+      const candidates = placed.length === 0 ? 1 : 6;
       for (let c = 0; c < candidates; c++) {
         const cand = { x: Math.random() * w, y: Math.random() * h };
         let nearest = Infinity;
@@ -242,17 +345,18 @@ export class ParticleField {
         }
       }
       placed.push(best);
-      const z = Math.pow(Math.random(), 1.5);
+      const z = Math.pow(Math.random(), 1.4);
+      const a = Math.random() * Math.PI * 2;
       dust.push({
         x: best.x,
         y: best.y,
         z,
         p1: Math.random() * Math.PI * 2,
         p2: Math.random() * Math.PI * 2,
-        r: 0,
-        level: Math.min(3, Math.floor(z * 4)),
-        alpha: 0.35 + 0.6 * z,
-        accent: Math.random() > 0.9,
+        size: Math.min(DUST_RADII.length - 1, Math.floor(z * DUST_RADII.length)),
+        nx: Math.cos(a),
+        ny: Math.sin(a),
+        flare: Math.random() < 0.1,
         dim: 1,
       });
     }
@@ -260,9 +364,9 @@ export class ParticleField {
   }
 
   /**
-   * Samples the monogram from a high-resolution glyph mask. Points are chosen
-   * uniformly at random from ALL filled mask pixels, so strokes are evenly and
-   * densely covered, with sub-pixel jitter so no grid pattern shows.
+   * Samples the monogram from a high-resolution glyph mask. About EDGE_SHARE
+   * of the particles sit on the outline pixels (that is what makes the shape
+   * read razor sharp); the rest fill the strokes evenly with sub-pixel jitter.
    */
   private buildMark(): void {
     const w = this.width;
@@ -270,12 +374,12 @@ export class ParticleField {
     const S = MASK_SCALE;
 
     let fs = Math.min(w, h) * this.fontSizeFactor;
-    const font = (size: number) => `500 ${size}px 'Cormorant Garamond', Georgia, serif`;
+    const font = (size: number) => `600 ${size}px 'Cormorant Garamond', Georgia, serif`;
 
     const probe = document.createElement("canvas").getContext("2d");
     if (!probe) return;
     probe.font = font(fs);
-    const maxWidth = w * 0.78;
+    const maxWidth = w * this.maxWidthFactor;
     const measured = probe.measureText(this.label).width;
     if (measured > maxWidth) fs *= maxWidth / measured;
     probe.font = font(fs);
@@ -296,62 +400,128 @@ export class ParticleField {
     g.textBaseline = "middle";
     g.fillStyle = "#fff";
     g.strokeStyle = "#fff";
-    g.lineWidth = Math.max(0.6, fs * 0.012); // keeps hairline serifs from vanishing
+    g.lineWidth = Math.max(0.5, fs * 0.01); // keeps hairline serifs from vanishing
     g.lineJoin = "round";
     g.fillText(this.label, boxW / 2, boxH / 2);
     g.strokeText(this.label, boxW / 2, boxH / 2);
 
-    const data = g.getImageData(0, 0, off.width, off.height).data;
-    const filled: number[] = [];
-    for (let i = 3; i < data.length; i += 4) {
-      if ((data[i] as number) > 110) filled.push((i - 3) >> 2);
+    const mw = off.width;
+    const mh = off.height;
+    const data = g.getImageData(0, 0, mw, mh).data;
+    const on = new Uint8Array(mw * mh);
+    let onCount = 0;
+    for (let i = 0; i < on.length; i++) {
+      if ((data[i * 4 + 3] as number) > 120) {
+        on[i] = 1;
+        onCount++;
+      }
     }
-    if (filled.length === 0) {
+    if (onCount === 0) {
       this.mCount = 0;
       return;
     }
 
-    const areaCss = filled.length / (S * S);
-    const wanted = this.markOverride ?? Math.round(clamp(areaCss / 3.2, 900, 2400));
-    const n = Math.min(wanted, filled.length);
-
-    // Partial Fisher-Yates: n distinct random mask pixels.
-    for (let i = 0; i < n; i++) {
-      const j = i + Math.floor(Math.random() * (filled.length - i));
-      const tmp = filled[i] as number;
-      filled[i] = filled[j] as number;
-      filled[j] = tmp;
+    const edge: number[] = [];
+    const fill: number[] = [];
+    for (let y = 1; y < mh - 1; y++) {
+      for (let x = 1; x < mw - 1; x++) {
+        const i = y * mw + x;
+        if (!on[i]) continue;
+        if (!on[i - 1] || !on[i + 1] || !on[i - mw] || !on[i + mw]) edge.push(i);
+        else fill.push(i);
+      }
     }
+
+    const areaCss = onCount / (S * S);
+    const cap = w < 600 ? 4400 : 5400;
+    const wanted = this.markOverride ?? Math.round(clamp(areaCss / 2.2, 2000, cap));
+    const nEdge = Math.min(edge.length, Math.round(wanted * EDGE_SHARE));
+    const nFill = Math.min(fill.length, wanted - nEdge);
+    const n = nEdge + nFill;
+
+    const pick = (list: number[], count: number, out: number[]) => {
+      for (let i = 0; i < count; i++) {
+        const j = i + Math.floor(Math.random() * (list.length - i));
+        const tmp = list[i] as number;
+        list[i] = list[j] as number;
+        list[j] = tmp;
+        out.push(list[i] as number);
+      }
+    };
+    const chosen: number[] = [];
+    const isEdge: boolean[] = [];
+    pick(edge, nEdge, chosen);
+    for (let i = 0; i < nEdge; i++) isEdge.push(true);
+    pick(fill, nFill, chosen);
+    for (let i = 0; i < nFill; i++) isEdge.push(false);
 
     const originX = w / 2 - boxW / 2;
     const originY = h * this.labelY - boxH / 2;
+    this.box = { x: originX, y: originY, w: boxW, h: boxH };
 
     this.mCount = n;
     this.mx = new Float32Array(n);
     this.my = new Float32Array(n);
+    this.mvx = new Float32Array(n);
+    this.mvy = new Float32Array(n);
     this.mtx = new Float32Array(n);
     this.mty = new Float32Array(n);
     this.mdelay = new Float32Array(n);
     this.mphase = new Float32Array(n);
-    this.mgrow = new Float32Array(n);
+    this.mnx = new Float32Array(n);
+    this.mny = new Float32Array(n);
+    this.mappear = new Float32Array(n);
+    this.mflash = new Float32Array(n);
+    this.msize = new Uint8Array(n);
+    this.marrived = new Uint8Array(n);
+    this.mflare = new Uint8Array(n);
 
-    const spread = Math.min(w, h) * 0.55;
+    const cx = w / 2;
+    const cy = h * this.labelY;
+    const reach = Math.hypot(w, h) * 0.5;
     for (let i = 0; i < n; i++) {
-      const idx = filled[i] as number;
-      const px = (idx % off.width) + Math.random() - 0.5;
-      const py = Math.floor(idx / off.width) + Math.random() - 0.5;
+      const idx = chosen[i] as number;
+      const px = (idx % mw) + Math.random() - 0.5;
+      const py = Math.floor(idx / mw) + Math.random() - 0.5;
       const tx = originX + px / S;
       const ty = originY + py / S;
       this.mtx[i] = tx;
       this.mty[i] = ty;
-      // Start scattered in a soft cloud and drift in, staggered left to right.
-      const a = Math.random() * Math.PI * 2;
-      const r = Math.sqrt(Math.random()) * spread;
-      this.mx[i] = tx + Math.cos(a) * r;
-      this.my[i] = ty + Math.sin(a) * r * 0.8;
-      this.mdelay[i] = this.time + 0.2 + Math.random() * 0.9 + ((tx - originX) / boxW) * 0.5;
+
+      // Born as loose gold dust anywhere on screen, with a sideways velocity so the
+      // pull bends them into curved, field-line-like arcs instead of straight lines.
+      const sx = Math.random() * w;
+      const sy = Math.random() * h;
+      this.mx[i] = sx;
+      this.my[i] = sy;
+      const ax = cx - sx;
+      const ay = cy - sy;
+      const dist = Math.hypot(ax, ay) || 1;
+      const spin = (Math.random() < 0.5 ? -1 : 1) * (140 + Math.random() * 260);
+      this.mvx[i] = (-ay / dist) * spin;
+      this.mvy[i] = (ax / dist) * spin;
+
+      // Nearest dust is called first, so the pull ripples inward across ~0.45s.
+      this.mdelay[i] = this.time + 0.05 + Math.random() * 0.22 + (dist / reach) * 0.2;
       this.mphase[i] = Math.random() * Math.PI * 2;
-      this.mgrow[i] = 0;
+      const a = Math.random() * Math.PI * 2;
+      this.mnx[i] = Math.cos(a);
+      this.mny[i] = Math.sin(a);
+      this.msize[i] = isEdge[i] ? (Math.random() < 0.65 ? 0 : 1) : Math.floor(Math.random() * 3);
+      this.mflare[i] = Math.random() < 0.07 ? 1 : 0;
+    }
+    this.formedAt = this.time + 1.25;
+  }
+
+  /** Reduced motion: no flight, no loop - the mark simply is. */
+  private settleInstantly(): void {
+    for (let i = 0; i < this.mCount; i++) {
+      this.mx[i] = this.mtx[i] as number;
+      this.my[i] = this.mty[i] as number;
+      this.mvx[i] = 0;
+      this.mvy[i] = 0;
+      this.mappear[i] = 1;
+      this.marrived[i] = 1;
     }
   }
 
@@ -363,61 +533,168 @@ export class ParticleField {
   /* Input                                                               */
   /* ------------------------------------------------------------------ */
 
-  private onPointerMove(e: MouseEvent): void {
+  private onPointerMove(e: PointerEvent): void {
+    if (this.pointerActive) {
+      // Swiping stirs the dust even when there is no motion sensor.
+      this.flick.x = clamp(this.flick.x + (e.clientX - this.pointer.x) * 0.012, -2.2, 2.2);
+      this.flick.y = clamp(this.flick.y + (e.clientY - this.pointer.y) * 0.012, -2.2, 2.2);
+    }
     this.pointer.x = e.clientX;
     this.pointer.y = e.clientY;
+    if (e.pointerType === "mouse") this.pointerActive = true;
   }
 
-  private onTouchMove(e: TouchEvent): void {
-    const t = e.touches[0];
-    if (!t) return;
-    this.pointer.x = t.clientX;
-    this.pointer.y = t.clientY;
+  private onPointerDown(e: PointerEvent): void {
+    this.pointer.x = e.clientX;
+    this.pointer.y = e.clientY;
+    this.pointerActive = true;
+    if (e.target === this.canvas) this.burst(e.clientX, e.clientY);
   }
 
-  private onPointerLeave(): void {
+  private onPointerUp(e: PointerEvent): void {
+    if (e.pointerType === "mouse") return;
+    this.pointerActive = false;
     this.pointer.x = -9999;
     this.pointer.y = -9999;
   }
 
-  /** Phone tilt -> normalised -1..1 on both axes (portrait only). */
-  private onOrientation(e: DeviceOrientationEvent): void {
-    const angle = (typeof screen !== "undefined" && screen.orientation ? screen.orientation.angle : 0) || 0;
-    if (angle !== 0 || e.gamma === null || e.beta === null) {
-      this.tiltTarget.x = 0;
-      this.tiltTarget.y = 0;
-      return;
+  /** A tap lands like a shock wave: nearby gold is thrown outward, then the magnet takes it back. */
+  private burst(x: number, y: number): void {
+    const R = Math.min(this.width, this.height) * 0.5;
+    for (let i = 0; i < this.mCount; i++) {
+      if (this.marrived[i] === 0) continue;
+      const dx = (this.mx[i] as number) - x;
+      const dy = (this.my[i] as number) - y;
+      const d = Math.hypot(dx, dy);
+      if (d > R || d < 0.01) continue;
+      const f = 1 - d / R;
+      const kick = f * f * 760 * (0.6 + Math.random() * 0.8);
+      this.mvx[i] = (this.mvx[i] as number) + (dx / d) * kick;
+      this.mvy[i] = (this.mvy[i] as number) + (dy / d) * kick;
+      this.mflash[i] = Math.max(this.mflash[i] as number, f);
     }
-    this.tiltTarget.x = clamp(e.gamma / 28, -1, 1); // lean right -> drift right
-    this.tiltTarget.y = clamp((e.beta - 55) / 28, -1, 1); // more upright -> drift down
   }
 
-  private enableOrientation(): void {
+  private screenAngle(): number {
+    const a =
+      (typeof screen !== "undefined" && screen.orientation ? screen.orientation.angle : undefined) ??
+      (window as unknown as { orientation?: number }).orientation ??
+      0;
+    return ((a % 360) + 360) % 360;
+  }
+
+  /** Phone tilt -> -1..1 on both axes, relative to however the phone is being held. */
+  private onOrientation(e: DeviceOrientationEvent): void {
+    if (e.beta === null || e.gamma === null) return;
+    this.sensorLive = true;
+    this.rawBeta = e.beta;
+    this.rawGamma = e.gamma;
+    const angle = this.screenAngle();
+    if (!this.hasBase || angle !== this.lastAngle) {
+      this.baseBeta = e.beta;
+      this.baseGamma = e.gamma;
+      this.hasBase = true;
+      this.lastAngle = angle;
+    }
+    const b = e.beta - this.baseBeta;
+    const g = e.gamma - this.baseGamma;
+    let x = g;
+    let y = b;
+    if (angle === 90) {
+      x = b;
+      y = -g;
+    } else if (angle === 270) {
+      x = -b;
+      y = g;
+    } else if (angle === 180) {
+      x = -g;
+      y = -b;
+    }
+    this.sensor.x = clamp(x / 20, -1, 1); // lean right -> drift right
+    this.sensor.y = clamp(y / 20, -1, 1); // tip the top away -> drift down
+  }
+
+  private setMotion(state: MotionState): void {
+    if (this.motion === state) return;
+    this.motion = state;
+    this.onMotionState?.(state);
+  }
+
+  private listenOrientation(): void {
     if (this.orientationOn) return;
     this.orientationOn = true;
     window.addEventListener("deviceorientation", this.onOrientation);
   }
 
-  /** iOS only hands out motion data after a user gesture + permission. */
-  private onFirstGesture(): void {
-    window.removeEventListener("pointerup", this.onFirstGesture);
-    const doe = window.DeviceOrientationEvent as unknown as PermissionEvent | undefined;
-    if (!doe || typeof doe.requestPermission !== "function") return;
-    doe
-      .requestPermission()
+  private armGesture(): void {
+    window.addEventListener("touchend", this.onGesture, { capture: true });
+    window.addEventListener("click", this.onGesture, { capture: true });
+  }
+
+  private disarmGesture(): void {
+    window.removeEventListener("touchend", this.onGesture, { capture: true });
+    window.removeEventListener("click", this.onGesture, { capture: true });
+  }
+
+  /**
+   * Runs inside the first real tap. iOS only accepts requestPermission() from
+   * click / touchend handlers (not pointerup), and it must be called
+   * synchronously from the handler - hence no awaits before it.
+   */
+  private onGesture(): void {
+    const doe = window.DeviceOrientationEvent as unknown as PermissionEvent;
+    if (typeof doe.requestPermission !== "function") return;
+    this.disarmGesture();
+    let ask: Promise<string>;
+    try {
+      ask = doe.requestPermission();
+    } catch {
+      this.armGesture();
+      return;
+    }
+    ask
       .then((state) => {
-        if (state === "granted" && !this.destroyed) this.enableOrientation();
+        if (this.destroyed) return;
+        if (state === "granted") {
+          this.listenOrientation();
+          this.setMotion("granted");
+        } else {
+          this.setMotion("denied");
+        }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        // Not accepted as a gesture: stay armed and try again on the next tap.
+        if (!this.destroyed) this.armGesture();
+      });
   }
 
   private setupOrientation(): void {
-    if (typeof window.DeviceOrientationEvent === "undefined") return;
+    if (typeof window.DeviceOrientationEvent === "undefined") {
+      this.setMotion("unsupported");
+      return;
+    }
     const doe = window.DeviceOrientationEvent as unknown as PermissionEvent;
-    if (typeof doe.requestPermission === "function") {
-      window.addEventListener("pointerup", this.onFirstGesture);
-    } else {
-      this.enableOrientation();
+    if (typeof doe.requestPermission !== "function") {
+      // Android / desktop: no prompt needed.
+      this.listenOrientation();
+      this.setMotion("granted");
+      return;
+    }
+    this.setMotion("needs-tap");
+    this.armGesture();
+    // If Safari already remembers a "yes" for this site, this resolves without any prompt.
+    try {
+      doe
+        .requestPermission()
+        .then((state) => {
+          if (this.destroyed || state !== "granted") return;
+          this.disarmGesture();
+          this.listenOrientation();
+          this.setMotion("granted");
+        })
+        .catch(() => undefined);
+    } catch {
+      /* needs a gesture - the armed listeners handle it */
     }
   }
 
@@ -427,10 +704,10 @@ export class ParticleField {
       if (this.destroyed) return;
       const dw = Math.abs(window.innerWidth - this.width);
       const dh = Math.abs(window.innerHeight - this.height);
-      // Mobile browser toolbars nudge innerHeight; only rebuild for a real
-      // change so nothing visibly resets.
+      // Mobile browser toolbars nudge innerHeight; only rebuild for a real change.
       if (dw > 1 || dh > 120) this.rebuild();
       else this.layout();
+      if (this.reducedMotion) this.draw();
     }, 160);
   }
 
@@ -438,19 +715,64 @@ export class ParticleField {
   /* Frame                                                               */
   /* ------------------------------------------------------------------ */
 
+  /** Position of the travelling highlight band (-0.25..1.25 sweeps across); -1 means none. */
+  private bandPos(t: number): number {
+    const start = this.formedAt - 0.35; // begins as the mark locks
+    if (t < start) return -1;
+    const since = t - start;
+    if (since < 1.5) return -0.25 + (since / 1.5) * 1.5; // the "ignite" sweep
+    const cycle = 7.5;
+    const f = ((since - 1.5) % cycle) / cycle;
+    return f < 0.22 ? -0.25 + (f / 0.22) * 1.5 : -1;
+  }
+
   private step(dt: number): void {
     this.time += dt;
     const t = this.time;
 
-    // Smooth the tilt, then build the wind: a slow self-driven breeze plus the tilt.
-    const kTilt = ease(dt, 0.7);
+    // Tilt source: the motion sensor when it is live, otherwise the finger / mouse.
+    if (this.sensorLive) {
+      this.tiltTarget.x = this.sensor.x;
+      this.tiltTarget.y = this.sensor.y;
+      // Let the baseline drift toward how the phone is held now, so a held lean fades out.
+      const kb = ease(dt, 14);
+      this.baseBeta += (this.rawBeta - this.baseBeta) * kb;
+      this.baseGamma += (this.rawGamma - this.baseGamma) * kb;
+    } else if (this.pointerActive) {
+      this.tiltTarget.x = clamp((this.pointer.x / this.width - 0.5) * 2, -1, 1);
+      this.tiltTarget.y = clamp((this.pointer.y / this.height - 0.5) * 2, -1, 1);
+    } else {
+      this.tiltTarget.x = 0;
+      this.tiltTarget.y = 0;
+    }
+    const kTilt = ease(dt, 0.35);
     this.tilt.x += (this.tiltTarget.x - this.tilt.x) * kTilt;
     this.tilt.y += (this.tiltTarget.y - this.tilt.y) * kTilt;
-    const windTargetX = Math.cos(t * 0.045) * 0.28 + this.tilt.x;
-    const windTargetY = Math.sin(t * 0.037) * 0.22 + this.tilt.y;
-    const kWind = ease(dt, 1.1);
+
+    // Swipe impulses fade out; wind = slow breeze + tilt + swipe.
+    const kFlick = ease(dt, 0.9);
+    this.flick.x -= this.flick.x * kFlick;
+    this.flick.y -= this.flick.y * kFlick;
+    const gain = this.sensorLive ? 1.35 : 0.8;
+    const windTargetX = Math.cos(t * 0.05) * 0.3 + this.tilt.x * gain + this.flick.x;
+    const windTargetY = Math.sin(t * 0.041) * 0.24 + this.tilt.y * gain + this.flick.y;
+    const kWind = ease(dt, 0.55);
     this.wind.x += (windTargetX - this.wind.x) * kWind;
     this.wind.y += (windTargetY - this.wind.y) * kWind;
+
+    // Light vector: a slow auto orbit, pulled by tilt and by the finger.
+    let lx = Math.cos(t * 0.33) * 0.9 - 0.2;
+    let ly = Math.sin(t * 0.27) * 0.8 - 0.35;
+    lx += this.tilt.x * 2.2;
+    ly += this.tilt.y * 2.2;
+    if (this.pointerActive && !this.sensorLive) {
+      lx += ((this.pointer.x - (this.box.x + this.box.w / 2)) / this.width) * 3.2;
+      ly += ((this.pointer.y - (this.box.y + this.box.h / 2)) / this.height) * 3.2;
+    }
+    const ll = Math.hypot(lx, ly) || 1;
+    const kLight = ease(dt, 0.22);
+    this.light.x += (lx / ll - this.light.x) * kLight;
+    this.light.y += (ly / ll - this.light.y) * kLight;
 
     this.zoneTimer += dt;
     if (this.zoneTimer > 0.8) {
@@ -464,9 +786,9 @@ export class ParticleField {
     // Dust
     const kDim = ease(dt, 0.35);
     for (const d of this.dust) {
-      const speed = 0.35 + 0.9 * d.z;
-      const vx = (this.wind.x * 52 + Math.sin(t * 0.21 + d.p1) * 7) * speed;
-      const vy = (this.wind.y * 52 + Math.cos(t * 0.17 + d.p2) * 7) * speed;
+      const speed = 0.4 + 1.0 * d.z;
+      const vx = (this.wind.x * 78 + Math.sin(t * 0.21 + d.p1) * 8) * speed;
+      const vy = (this.wind.y * 78 + Math.cos(t * 0.17 + d.p2) * 8) * speed;
       d.x += vx * dt;
       d.y += vy * dt;
       if (d.x < -WRAP_MARGIN) d.x += w + WRAP_MARGIN * 2;
@@ -479,76 +801,168 @@ export class ParticleField {
         const dx = Math.max(z.left - d.x, 0, d.x - z.right);
         const dy = Math.max(z.top - d.y, 0, d.y - z.bottom);
         const dist = Math.hypot(dx, dy);
-        dim = Math.min(dim, 0.12 + 0.88 * smoothstep(0, FEATHER, dist));
+        dim = Math.min(dim, 0.2 + 0.8 * smoothstep(0, FEATHER, dist));
       }
       d.dim += (dim - d.dim) * kDim;
     }
 
-    // Mark
-    const kSettle = ease(dt, 0.45);
-    const kGrow = ease(dt, 0.5);
-    const offX = this.tilt.x * 7;
-    const offY = this.tilt.y * 7;
-    const px = this.pointer.x;
-    const py = this.pointer.y;
-    const repel = 80;
-    for (let i = 0; i < this.mCount; i++) {
-      if (t < (this.mdelay[i] as number)) continue;
-      const ph = this.mphase[i] as number;
-      let tx = (this.mtx[i] as number) + offX + Math.sin(t * 0.9 + ph) * 0.55;
-      let ty = (this.mty[i] as number) + offY + Math.cos(t * 0.8 + ph * 1.3) * 0.55;
+    // Mark: magnetic spring, sub-stepped so the stiff snap stays stable at any frame rate.
+    const sub = Math.max(1, Math.ceil(dt / (1 / 90)));
+    const h2 = dt / sub;
+    const offX = this.tilt.x * 14;
+    const offY = this.tilt.y * 14;
+    const repelR = w < 600 ? 100 : 130;
+    const repelR2 = repelR * repelR;
+    const px = this.pointerActive ? this.pointer.x : -9999;
+    const py = this.pointerActive ? this.pointer.y : -9999;
+    const kFlash = ease(dt, 0.4);
+    const kAppear = ease(dt, 0.1);
 
-      const dx = tx - px;
-      const dy = ty - py;
-      const d2 = dx * dx + dy * dy;
-      if (d2 < repel * repel && d2 > 0.01) {
-        const dist = Math.sqrt(d2);
-        const f = 1 - dist / repel;
-        const push = f * f * 26;
-        tx += (dx / dist) * push;
-        ty += (dy / dist) * push;
+    for (let i = 0; i < this.mCount; i++) {
+      const delay = this.mdelay[i] as number;
+      if (t < delay) continue;
+      const ph = this.mphase[i] as number;
+      const age = t - delay;
+      const pull = smoothstep(0, 0.38, age);
+      const K = 40 + 360 * pull * pull; // weak sweep, then a hard magnetic snap
+      const zeta = 0.5 + (1 - pull) * 0.25;
+      const C = 2 * zeta * Math.sqrt(K);
+      const tx = (this.mtx[i] as number) + offX + Math.sin(t * 0.9 + ph) * 0.4;
+      const ty = (this.mty[i] as number) + offY + Math.cos(t * 0.8 + ph * 1.3) * 0.4;
+
+      let x = this.mx[i] as number;
+      let y = this.my[i] as number;
+      let vx = this.mvx[i] as number;
+      let vy = this.mvy[i] as number;
+
+      for (let s = 0; s < sub; s++) {
+        let ax = K * (tx - x) - C * vx;
+        let ay = K * (ty - y) - C * vy;
+        const rx = x - px;
+        const ry = y - py;
+        const r2 = rx * rx + ry * ry;
+        if (r2 < repelR2 && r2 > 0.01) {
+          const rd = Math.sqrt(r2);
+          const f = 1 - rd / repelR;
+          const F = f * f * 16000;
+          ax += (rx / rd) * F;
+          ay += (ry / rd) * F;
+        }
+        vx += ax * h2;
+        vy += ay * h2;
+        x += vx * h2;
+        y += vy * h2;
       }
 
-      this.mx[i] = (this.mx[i] as number) + (tx - (this.mx[i] as number)) * kSettle;
-      this.my[i] = (this.my[i] as number) + (ty - (this.my[i] as number)) * kSettle;
-      this.mgrow[i] = (this.mgrow[i] as number) + (1 - (this.mgrow[i] as number)) * kGrow;
+      this.mx[i] = x;
+      this.my[i] = y;
+      this.mvx[i] = vx;
+      this.mvy[i] = vy;
+      this.mappear[i] = (this.mappear[i] as number) + (1 - (this.mappear[i] as number)) * kAppear;
+
+      let flash = this.mflash[i] as number;
+      if (this.marrived[i] === 0) {
+        const ex = tx - x;
+        const ey = ty - y;
+        if (age > 0.12 && ex * ex + ey * ey < 4 && vx * vx + vy * vy < 14400) {
+          this.marrived[i] = 1;
+          flash = 1; // lock-on spark
+        }
+      }
+      this.mflash[i] = flash - flash * kFlash;
     }
+  }
+
+  private level(b: number): number {
+    return Math.min(LEVELS - 1, Math.floor(clamp(b, 0, 0.999) * LEVELS));
   }
 
   private draw(): void {
     const ctx = this.ctx;
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.clearRect(0, 0, this.width, this.height);
-    ctx.imageSmoothingEnabled = true;
+    const dpr = this.dpr;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalCompositeOperation = "source-over";
     const t = this.time;
+    const Lx = this.light.x;
+    const Ly = this.light.y;
+    const band = this.reducedMotion ? -1 : this.bandPos(t);
+    const bandOn = band > -0.5;
+    const ca = 0.94;
+    const sa = -0.34; // the highlight band runs on a shallow diagonal
+    const flares: number[] = []; // x, y, alpha triplets, drawn additively afterwards
+    let lastAlpha = -1;
 
     // Dust
     for (const d of this.dust) {
-      const twinkle = 0.75 + 0.25 * Math.sin(t * 0.8 + d.p1 * 3);
-      const a = d.alpha * d.dim * twinkle;
-      if (a < 0.01) continue;
-      const sprite = (d.accent ? this.accentSprites : this.dustSprites)[d.level] as HTMLCanvasElement;
-      const size = sprite.width / this.dpr;
-      ctx.globalAlpha = Math.min(a, 1);
-      ctx.drawImage(sprite, d.x - size / 2, d.y - size / 2, size, size);
+      const twinkle = 0.85 + 0.15 * Math.sin(t * 0.8 + d.p1 * 3);
+      const dot = d.nx * Lx + d.ny * Ly;
+      const diff = dot > 0 ? dot : 0;
+      const d2 = diff * diff;
+      const spec = d2 * d2 * d2;
+      let b = 0.34 + 0.14 * diff + 0.5 * spec;
+      if (bandOn) {
+        const proj = (d.x / this.width) * ca + (d.y / this.height) * sa;
+        const k = (proj - (band * 0.94 - 0.05)) / 0.12;
+        b += 0.55 * Math.exp(-k * k);
+      }
+      b *= 0.72 + 0.28 * d.z;
+      const alpha = Math.min(1, (0.6 + 0.4 * d.z) * d.dim * twinkle);
+      if (alpha < 0.02) continue;
+      const sprite = (this.dustSprites[d.size] as HTMLCanvasElement[])[this.level(b)] as HTMLCanvasElement;
+      if (alpha !== lastAlpha) {
+        ctx.globalAlpha = alpha;
+        lastAlpha = alpha;
+      }
+      ctx.drawImage(sprite, Math.round(d.x * dpr - sprite.width / 2), Math.round(d.y * dpr - sprite.height / 2));
+      if (d.flare && b > 0.9) flares.push(d.x, d.y, Math.min(1, (b - 0.9) * 5) * alpha * 0.8);
     }
 
-    // Mark: additive blending so dense strokes glow and shine, bright cores stay crisp.
-    ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 1;
+    // Mark
+    const bx = this.box.x;
+    const by = this.box.y;
+    const span = this.box.w * Math.abs(ca) + this.box.h * Math.abs(sa);
     for (let i = 0; i < this.mCount; i++) {
-      const grow = this.mgrow[i] as number;
-      if (grow < 0.04) continue;
-      const b = i % 3;
-      const sprite = this.markSprites[b] as HTMLCanvasElement;
-      const size = (sprite.width / this.dpr) * grow;
-      const ph = this.mphase[i] as number;
-      // Slow per-dot glint: each dot brightens and dims out of step with its neighbours.
-      const glint = 0.78 + 0.22 * Math.sin(t * 1.3 + ph * 2);
-      ctx.globalAlpha = glint;
-      ctx.drawImage(sprite, (this.mx[i] as number) - size / 2, (this.my[i] as number) - size / 2, size, size);
+      const appear = this.mappear[i] as number;
+      if (appear < 0.03) continue;
+      const x = this.mx[i] as number;
+      const y = this.my[i] as number;
+      const dot = (this.mnx[i] as number) * Lx + (this.mny[i] as number) * Ly;
+      const diff = dot > 0 ? dot : 0;
+      const d2 = diff * diff;
+      const spec = d2 * d2 * d2;
+      const vx = this.mvx[i] as number;
+      const vy = this.mvy[i] as number;
+      const speedGlow = Math.min(1, Math.sqrt(vx * vx + vy * vy) / 520);
+      let b = 0.42 + 0.16 * diff + 0.6 * spec + (this.mflash[i] as number) * 0.6 + speedGlow * 0.45;
+      if (bandOn) {
+        const proj = ((x - bx) * ca + (y - by) * sa) / span;
+        const k = (proj - band * 0.9) / 0.085;
+        b += 0.55 * Math.exp(-k * k);
+      }
+      // A slow per-fleck shimmer so even a still mark never looks flat.
+      b += 0.06 * Math.sin(t * 1.4 + (this.mphase[i] as number) * 2);
+      const sprite = (this.markSprites[this.msize[i] as number] as HTMLCanvasElement[])[this.level(b)] as HTMLCanvasElement;
+      if (appear !== lastAlpha) {
+        ctx.globalAlpha = appear;
+        lastAlpha = appear;
+      }
+      ctx.drawImage(sprite, Math.round(x * dpr - sprite.width / 2), Math.round(y * dpr - sprite.height / 2));
+      if (this.mflare[i] === 1 && b > 0.95) flares.push(x, y, Math.min(1, (b - 0.95) * 8) * appear * 0.85);
     }
-    ctx.globalCompositeOperation = "source-over";
+
+    // Glints: additive four-point flares on the brightest flecks.
+    const flare = this.flareSprite;
+    if (flare && flares.length > 0) {
+      ctx.globalCompositeOperation = "lighter";
+      const half = flare.width / 2;
+      for (let i = 0; i < flares.length; i += 3) {
+        ctx.globalAlpha = flares[i + 2] as number;
+        ctx.drawImage(flare, Math.round((flares[i] as number) * dpr - half), Math.round((flares[i + 1] as number) * dpr - half));
+      }
+      ctx.globalCompositeOperation = "source-over";
+    }
     ctx.globalAlpha = 1;
   }
 
@@ -559,27 +973,40 @@ export class ParticleField {
     this.lastStamp = now;
     this.step(dt);
     this.draw();
+    this.frame++;
+    if (this.onLight && this.frame % 2 === 0) this.onLight(this.light.x, this.light.y);
     this.rafId = requestAnimationFrame(this.loop);
   }
 
   async start(): Promise<void> {
-    if (this.reducedMotion) return; // the canvas is hidden for these users
-
     window.addEventListener("resize", this.onResize);
-    window.addEventListener("mousemove", this.onPointerMove);
-    window.addEventListener("touchmove", this.onTouchMove, { passive: true });
-    window.addEventListener("touchend", this.onPointerLeave);
-    window.addEventListener("mouseleave", this.onPointerLeave);
+    if (this.reducedMotion) {
+      await this.loadFonts();
+      if (this.destroyed) return;
+      this.rebuild();
+      this.draw();
+      return;
+    }
+
+    window.addEventListener("pointermove", this.onPointerMove, { passive: true });
+    window.addEventListener("pointerdown", this.onPointerDown, { passive: true });
+    window.addEventListener("pointerup", this.onPointerUp, { passive: true });
+    window.addEventListener("pointercancel", this.onPointerUp, { passive: true });
     this.setupOrientation();
 
-    // Request the exact face/weight the mask uses, so the glyph is measured
-    // against the real font and not the fallback on a cold cache.
-    await Promise.all([document.fonts.load("500 16px 'Cormorant Garamond'"), document.fonts.ready]);
+    await this.loadFonts();
     if (this.destroyed) return;
 
     this.rebuild();
     this.running = true;
     this.rafId = requestAnimationFrame(this.loop);
+  }
+
+  /** Request the exact face/weight the mask uses so the glyph is measured against the real font. */
+  private async loadFonts(): Promise<void> {
+    const ready = Promise.all([document.fonts.load("600 16px 'Cormorant Garamond'"), document.fonts.ready]);
+    // Never leave the stage empty because of a slow font request.
+    await Promise.race([ready, new Promise((resolve) => window.setTimeout(resolve, 1800))]);
   }
 
   destroy(): void {
@@ -588,11 +1015,11 @@ export class ParticleField {
     cancelAnimationFrame(this.rafId);
     window.clearTimeout(this.resizeTimer);
     window.removeEventListener("resize", this.onResize);
-    window.removeEventListener("mousemove", this.onPointerMove);
-    window.removeEventListener("touchmove", this.onTouchMove);
-    window.removeEventListener("touchend", this.onPointerLeave);
-    window.removeEventListener("mouseleave", this.onPointerLeave);
-    window.removeEventListener("pointerup", this.onFirstGesture);
+    window.removeEventListener("pointermove", this.onPointerMove);
+    window.removeEventListener("pointerdown", this.onPointerDown);
+    window.removeEventListener("pointerup", this.onPointerUp);
+    window.removeEventListener("pointercancel", this.onPointerUp);
     window.removeEventListener("deviceorientation", this.onOrientation);
+    this.disarmGesture();
   }
 }
