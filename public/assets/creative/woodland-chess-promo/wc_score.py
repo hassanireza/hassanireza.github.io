@@ -1,290 +1,274 @@
-"""WOODLAND CHESS promo - the score.
-
-Epic, philosophical, Hollywood-trailer: D minor, 90 BPM. 30 fps gives 20 frames per beat, 5 frames per
-16th, so every hit lands on a whole frame. 22.5 beats = exactly 15.000 s.
-
-    beats 0-4    VOID    sub drone, heartbeat, glass-bell motif, trident of points assembling
-    beat 4       HIT I   braam + taiko + boom; words PLAY / WITH / INTENT on the next three beats
-    beats 4-16   OSTINATO strings in 3+3+2, choir pad, taiko on every mode change (8, 10, 12)
-    beats 13-16  BUILD   snare roll 1/8 -> 1/16 -> 1/32, riser, one held breath of silence
-    beat 16      DROP    full orchestra, crash, bars open, lockup
-    beats 18-22.5 RESOLVE bells state the motif, D major, long tail
-
-The renderer reads the same `build_events()`; picture and sound share one clock.
-"""
+"""Woodland Chess score: hype trance / techno, synthesised in NumPy. 140 BPM, D minor (i, VI, III, VII).
+Run: python wc_score.py -> score.wav (stereo 44.1k), kicks.npy (kick times for the picture), bands.npy"""
 import numpy as np
+from scipy import signal
 from scipy.io import wavfile
 
-from wc_dsp import (SR, TAU, mtof, lp, hp, bp, sat, place, blsaw, reverb_ir, reverb, v_bell, v_riser, v_whoosh, v_impact,
-                    v_downlift, v_reverse_crash, v_snare, v_kick, v_arp, v_sub)
-
-BPM = 90
-BEAT = 60.0 / BPM            # 0.6667 s
-DUR = 15.0
-FPS = 30
-
-
-def bt(b):
-    return b * BEAT
-
-
-# D minor chords: (bass midi, triad midi)
-DM, BB, F_, GM, A_, C_, DMAJ = (38, [62, 65, 69]), (34, [58, 62, 65]), (41, [57, 60, 65]), (43, [58, 62, 67]), (45, [61, 64, 69]), (36, [60, 64, 67]), (38, [62, 66, 69])
-PROG = [(4, DM), (8, BB), (12, GM), (14, A_), (16, DM), (20, DMAJ)]
+SR = 44100
+BPM = 140
+SPB = 60.0 / BPM
+S16 = SPB / 4
+TOTAL = 130                      # beats
+DUR = TOTAL * SPB
+N = int(DUR * SR)
+rng = np.random.default_rng(7)
+L = np.zeros(N, np.float32); R = np.zeros(N, np.float32)
+SEND = np.zeros(N, np.float32)
+mid = lambda m: 440.0 * 2 ** ((m - 69) / 12)
+bt = lambda b: int(round(b * SPB * SR))
 
 
-def build_events():
-    ev = {k: [] for k in ("kick", "taiko", "braam", "impact", "knock", "riser", "vacuum", "whoosh", "snare", "bell", "str",
-                          "choir", "crash", "word", "mode", "downlift", "boom")}
-
-    def add(k, b, s=1.0, x=None):
-        ev[k].append((float(bt(b)), float(s), x))
-
-    # ---- VOID (0-4)
-    for b, s in ((0.0, .30), (0.75, .22), (1.5, .34), (2.25, .28), (2.9, .38), (3.35, .30), (3.7, .42)):
-        add("kick", b, s, "heart")
-    for b, m, s in ((1.0, 74, .8), (1.75, 81, .7), (2.5, 77, .8), (3.25, 84, .7)):
-        add("bell", b, s, m)
-    add("riser", 1.0, .7, 3 * BEAT)
-    add("whoosh", 3.5, .8)
-    add("word", 0.5, 1.0, "ignite")
-
-    # ---- HIT I and the three words
-    add("impact", 4, 1.0, "drop")
-    add("braam", 4, 1.0, 38)
-    add("taiko", 4, 1.0)
-    add("crash", 4, .7)
-    add("knock", 4, 1.0)
-    for k, w in ((4, "PLAY"), (5, "WITH"), (6, "INTENT.")):
-        add("word", k, 1.0, w)
-    add("taiko", 5, .75)
-    add("taiko", 6, 1.0)
-    add("knock", 5, .8)
-    add("knock", 6, 1.0)
-    add("impact", 6, .6, "small")
-
-    # ---- ostinato strings (8ths, accents 3+3+2) from beat 4 to beat 16
-    prog = [(b, c) for b, c in PROG]
-    def chord_at(b):
-        cur = prog[0][1]
-        for pb, c in prog:
-            if b >= pb:
-                cur = c
-        return cur
-    step = 0
-    b = 4.0
-    while b < 16.0 - 1e-6:
-        ch = chord_at(b)
-        tri = ch[1]
-        notes = [tri[0] - 12, tri[1] - 12, tri[2] - 12, tri[0], tri[1] - 0, tri[2]]
-        n = notes[step % len(notes)] if (step // 6) % 2 == 0 else notes[(step * 5) % len(notes)]
-        acc = 1.0 if step % 8 in (0, 3, 6) else .55
-        add("str", b, acc * min(1.0, .55 + .05 * (b - 4)), n)
-        b += 0.5
-        step += 1
-    # 16ths fill into the drop (beats 14-16) and full-time ostinato in the resolve
-    for i in range(int((16 - 14) * 4)):
-        bb = 14 + i * .25
-        ch = chord_at(bb)
-        add("str", bb, .5 + .02 * i, ch[1][i % 3])
-    b = 16.0
-    step = 0
-    while b < 19.0:
-        ch = chord_at(b)
-        add("str", b, 1.0 if step % 8 in (0, 3, 6) else .65, ch[1][step % 3] + (12 if step % 6 > 2 else 0))
-        b += .25 if b < 18 else .5
-        step += 1
-
-    # ---- choir pad on each chord
-    for pb, ch in PROG:
-        add("choir", pb, 1.0, pb)
-    # ---- modes
-    for k, name in ((8, "COMPUTER"), (10, "ONLINE"), (12, "PUZZLES")):
-        add("mode", k, 1.0, name)
-        add("taiko", k, 1.0)
-        add("knock", k, 1.0)
-        add("braam", k, .55, 38 if k != 12 else 43)
-        add("impact", k, .55, "small")
-        add("whoosh", k - .5, .6)
-    add("taiko", 9, .5)
-    add("taiko", 11, .5)
-    add("knock", 9.5, .7)
-    add("knock", 11.5, .7)
-
-    # ---- build 13-16
-    roll = []
-    for i in range(4):
-        roll.append(13 + i * .5)
-    for i in range(8):
-        roll.append(14 + i * .25)
-    for i in range(8):
-        roll.append(15 + i * .125)
-    roll = [r for r in roll if r < 15.5]
-    for i, r in enumerate(roll):
-        add("snare", r, .3 + .7 * i / max(1, len(roll) - 1), "roll")
-    add("riser", 12, 1.0, 4 * BEAT)
-    add("whoosh", 15.0, 1.0)
-    add("vacuum", 15.5, 1.0, .5 * BEAT)
-
-    # ---- DROP
-    add("impact", 16, 1.0, "final")
-    add("braam", 16, 1.0, 38)
-    add("braam", 16, .8, 50)
-    add("taiko", 16, 1.0)
-    add("taiko", 16.5, .8)
-    add("crash", 16, 1.0)
-    add("knock", 16, 1.0)
-    add("boom", 16, 1.0)
-    for b in (17, 18):
-        add("taiko", b, .8)
-    add("downlift", 18, .9, 2 * BEAT)
-    # bells state the motif, then resolve in D major
-    for b, m, s in ((18.0, 74, .9), (18.75, 81, .8), (19.5, 78, .8), (20.25, 86, .9), (21.0, 90, .8), (21.75, 93, .7)):
-        add("bell", b, s, m)
-    add("word", 18.0, 1.0, "CTA")
-    for k in ev:
-        ev[k].sort(key=lambda e: e[0])
-    return ev
+def add(buf, i, sig, g=1.0):
+    if i >= len(buf) or i + len(sig) <= 0:
+        return
+    a = max(0, -i); e = min(len(sig), len(buf) - i)
+    buf[i + a:i + e] += (np.asarray(sig[a:e]) * g).astype(np.float32)
 
 
-# ------------------------------------------------------------------ cinematic voices
-def v_braam(root, strength=1.0, dur=3.2):
-    n = int(dur * SR)
+def put(i, sig, g=1.0, pan=0.0, send=0.0):
+    pl = np.cos((pan + 1) * np.pi / 4); pr = np.sin((pan + 1) * np.pi / 4)
+    add(L, i, sig, g * pl); add(R, i, sig, g * pr)
+    if send:
+        add(SEND, i, sig, g * send)
+
+
+def blep_saw(f, n, ph0=0.0):
+    dt = f / SR
+    ph = (ph0 + np.cumsum(np.full(n, dt))) % 1.0
+    y = 2 * ph - 1
+    t = ph / dt
+    m1 = ph < dt
+    y[m1] -= (2 * t[m1] - t[m1] ** 2 - 1)
+    t2 = (ph - 1) / dt
+    m2 = ph > 1 - dt
+    y[m2] -= (t2[m2] ** 2 + 2 * t2[m2] + 1)
+    return y
+
+
+_lp = {}
+def lowpass(x, fc, order=2):
+    k = (int(fc), order)
+    if k not in _lp:
+        _lp[k] = signal.butter(order, fc / (SR / 2), 'low')
+    b, a = _lp[k]
+    return signal.lfilter(b, a, x)
+
+
+def adsr(n, a, d, s, r):
     t = np.arange(n) / SR
-    x = np.zeros(n)
-    for m, g in ((root, 1.0), (root + 12, .8), (root + 19, .55), (root + 24, .35)):
-        f = mtof(m)
-        for det in (-.14, -.05, .05, .14):
-            x += g * blsaw(f * 2 ** (det / 12), n, 10)
-    env = np.minimum(1, t / 0.05) * np.exp(-t / (dur * .42))
-    cut = 200 + 3600 * np.exp(-t / .5)
-    a, b2, c2 = lp(x, 380, 2), lp(x, 1400, 2), lp(x, 4200, 2)
-    m1 = np.clip(1 - t / .25, 0, 1)
-    y = a * (.35 + .65 * (1 - m1)) + b2 * .5 * np.exp(-t / .6) + c2 * .45 * m1
-    return sat(y * env * .35, 2.0) * .8 * strength
+    env = np.where(t < a, t / max(a, 1e-4), 1 - (1 - s) * np.minimum((t - a) / max(d, 1e-4), 1))
+    rel = int(r * SR)
+    if 0 < rel < n:
+        env[-rel:] *= np.linspace(1, 0, rel)
+    return env
 
 
-def v_taiko(strength=1.0):
-    n = int(1.4 * SR)
-    t = np.arange(n) / SR
-    f = 46 + 90 * np.exp(-t / .07)
-    body = np.sin(TAU * np.cumsum(f) / SR) * np.exp(-t / .38)
-    rng = np.random.default_rng(31)
-    skin = bp(rng.standard_normal(n), 120, 600, 2) * np.exp(-t / .09) * .8
-    slap = hp(rng.standard_normal(n), 2500) * np.exp(-t / .012) * .35
-    return sat((body * 1.1 + skin + slap) * 1.2, 1.4) * .95 * strength
+noise = rng.standard_normal(N + SR * 4).astype(np.float32)
+bh, ah = signal.butter(2, 7000 / (SR / 2), 'high'); HN = signal.lfilter(bh, ah, noise).astype(np.float32)
+bb, ab = signal.butter(2, [1200 / (SR / 2), 4500 / (SR / 2)], 'band'); BN = signal.lfilter(bb, ab, noise).astype(np.float32)
 
+# ---------- drums
+KICKS = []
+def kick_sig():
+    n = int(0.42 * SR); t = np.arange(n) / SR
+    f = 48 + 130 * np.exp(-t * 34)
+    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 7.5)
+    click = HN[:n] * np.exp(-t * 300) * 0.22
+    return np.tanh(1.5 * (body + click)) * 0.8
+KSIG = kick_sig()
 
-def v_knock(strength=1.0):
-    """a wooden piece landing on the board."""
-    n = int(.25 * SR)
-    t = np.arange(n) / SR
-    rng = np.random.default_rng(77)
-    tone = np.sin(TAU * 360 * t) * np.exp(-t / .045) * .8 + np.sin(TAU * 910 * t) * np.exp(-t / .02) * .5
-    tick = bp(rng.standard_normal(n), 1800, 5200, 2) * np.exp(-t / .006)
-    return (tone + tick * .6) * strength * .55
+def kick(b, v=1.0):
+    put(bt(b), KSIG * v, 1.0); KICKS.append(b)
 
+def hat(b, v=0.3, open_=False):
+    n = int((0.16 if open_ else 0.045) * SR); t = np.arange(n) / SR
+    i = bt(b); s = HN[i:i + n]
+    put(i, s * np.exp(-t * (28 if open_ else 95)), v, pan=0.15 if open_ else -0.1)
 
-def v_str(midi, strength=1.0, dur=.34):
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    f = mtof(midi)
-    x = blsaw(f * 1.004, n, 12) + blsaw(f * .996, n, 12)
-    env = np.minimum(1, t / .012) * np.exp(-t / (dur * .55)) * np.minimum(1, (dur - t) / .02)
-    y = lp(x, 900 + 2600 * strength, 2) * env
-    return y * .22 * strength
+def clap(b, v=0.5):
+    n = int(0.28 * SR); t = np.arange(n) / SR
+    s = np.zeros(n)
+    for off in (0, .011, .022):
+        k = int(off * SR); s[k:] += BN[500 + k:500 + n] * np.exp(-(t[k:] - off) * 130) * 0.5
+    s += BN[9000:9000 + n] * np.exp(-t * 22) * 0.45
+    put(bt(b), s, v, send=0.5)
 
+def snare_hit(b, v, pitch=190):
+    n = int(0.13 * SR); t = np.arange(n) / SR
+    s = BN[3000:3000 + n] * np.exp(-t * 38) * 0.8 + np.sin(2 * np.pi * pitch * t) * np.exp(-t * 28) * 0.5
+    put(bt(b), s, v, send=0.25)
 
-def v_choir(chord, strength=1.0, dur=3.2, bright=.5):
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    x = np.zeros(n)
-    for m in chord[1] + [chord[0] + 12]:
-        f = mtof(m + 12 if m < 50 else m)
-        for det in (-.1, 0.0, .1):
-            x += blsaw(f * 2 ** (det / 12), n, 14) * .4
-    y = bp(x, 560, 900, 2) * 1.0 + bp(x, 1000, 1500, 2) * .55 + bp(x, 2400, 3300, 2) * .25
-    env = np.minimum(1, t / 1.0) * np.minimum(1, (dur - t) / .8)
-    return y * env * .30 * strength
+def riser(b0, b1, g=0.5):
+    i = bt(b0); n = bt(b1) - i; x = np.linspace(0, 1, n)
+    f = 300 * (14 ** x)
+    tone = np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.5 + np.sin(2 * np.pi * np.cumsum(f * 1.5) / SR) * 0.25
+    nz = HN[2000:2000 + n] * 0.7 + BN[7000:7000 + n] * 0.4
+    put(i, (tone * 0.5 + nz) * (x ** 2.2), g, send=0.3)
 
+def impact(b, g=0.9, crash=True):
+    n = int(2.2 * SR); t = np.arange(n) / SR
+    boom = np.sin(2 * np.pi * (38 + 70 * np.exp(-t * 6)) * t) * np.exp(-t * 2.2)
+    cr = HN[11000:11000 + n] * np.exp(-t * 1.7) * (0.55 if crash else 0.0)
+    put(bt(b), boom * 0.9 + cr, g, send=0.5)
 
-def v_crash2(strength=1.0, dur=2.6):
-    rng = np.random.default_rng(55)
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    x = hp(rng.standard_normal(n), 3000) * (np.exp(-t / .9) * .7 + np.exp(-t / .12) * .6)
-    return x * .5 * strength
+def sweep_down(b0, b1, g=0.3):
+    i = bt(b0); n = bt(b1) - i; x = np.linspace(1, 0, n)
+    put(i, (HN[5000:5000 + n] * 0.6 + BN[800:800 + n] * 0.5) * x ** 1.5, g, send=0.4)
 
+# ---------- melodic
+CH = [[50, 53, 57], [46, 50, 53], [53, 57, 60], [48, 52, 55]]
+ROOT = [38, 34, 41, 36]
 
-def render_audio(path_wav, quiet=False):
-    ev = build_events()
-    N = int(DUR * SR)
-    z = lambda: np.zeros((2, N))
-    drums, music, pads, bells, fx = z(), z(), z(), z(), z()
+def bass_note(b, root, g=0.6, octave=0):
+    m = root + 12 * octave; f = mid(m); n = int(S16 * SR * 0.95)
+    x = blep_saw(f, n) * 0.6 + np.sin(2 * np.pi * f * np.arange(n) / SR)
+    x = lowpass(x, 950 if octave == 0 else 1600)
+    x *= np.exp(-np.arange(n) / SR * 14) * 0.7 + 0.3 * adsr(n, .002, .05, .6, .02)
+    put(bt(b), x, g)
 
-    # drone: D1 + A1 swelling under the whole film
-    place(pads, v_sub(26, 11.0, .95, 3.0), 0.0)
-    place(pads, v_sub(33, 11.0, .5, 4.0), 0.0)
-    place(pads, v_sub(26, 5.0, .9, 1.0), bt(16))
-    for t, s, x in ev["kick"]:
-        place(drums, v_kick(s, "heart"), t)
-    for t, s, x in ev["taiko"]:
-        place(drums, v_taiko(s), t)
-    for i, (t, s, x) in enumerate(ev["snare"]):
-        place(drums, v_snare(s, i % 8), t, .65)
-    for t, s, x in ev["knock"]:
-        place(drums, v_knock(s), t, .8)
-    for t, s, root in ev["braam"]:
-        place(music, v_braam(root, s), t, 1.0)
-    for i, (t, s, m) in enumerate(ev["str"]):
-        place(music, v_str(m, s), t, .8, pan=-.3 if i % 2 else .3)
-    for pb, ch in PROG:
-        dur = {4: 4.0, 8: 4.0, 12: 2.0, 14: 2.0, 16: 4.0, 20: 5.0}[pb] * BEAT + .8
-        place(pads, v_choir(ch, 1.0, dur), bt(pb))
-    for t, s, m in ev["bell"]:
-        place(bells, v_bell(m, s), t, 1.0, pan=np.sin(t * 2.3) * .5)
-    for t, s, dur in ev["riser"]:
-        place(fx, v_riser(dur, s), t)
-    for i, (t, s, x) in enumerate(ev["whoosh"]):
-        place(fx, v_whoosh(1.2, s, True, i), t - .6)
-    for t, s, kind in ev["impact"]:
-        place(fx, v_impact(kind, s), t)
-    for t, s, x in ev["crash"]:
-        place(fx, v_crash2(s), t)
-    for t, s, dur in ev["downlift"]:
-        place(fx, v_downlift(dur, s), t)
-    for t, s, dur in ev["vacuum"]:
-        place(fx, v_reverse_crash(1.2, .8), t - 1.2 + dur)
-    # vacuum: everything but the tail drops out for half a beat
-    gate = np.ones(N)
-    for t, s, dur in ev["vacuum"]:
-        i0, i1 = int(t * SR), int((t + dur) * SR)
-        f = int(.004 * SR)
-        gate[i0:i1] = 0
-        gate[i0 - f:i0] = np.linspace(1, 0, f)
-        gate[i1:i1 + f] = np.linspace(0, 1, f)
-    for L in (drums, music):
-        L *= gate
-    pads *= np.maximum(gate, .15)
-    hall = reverb_ir(4.2, 3.0, seed=12, damp=6500)
-    room = reverb_ir(1.1, .5, seed=3, damp=5000)
-    mix = (drums * 1.0 + music * .85 + pads * .9 + bells * .9 + fx * .85
-           + reverb(drums, hall, .22) + reverb(music, hall, .35) + reverb(pads, hall, .5) + reverb(bells, hall, .9) + reverb(fx, hall, .3)
-           + reverb(drums, room, .1))
-    tt = np.arange(N) / SR
-    sec = np.interp(tt, [0, 3.5, 4.0, 9.8, 10.67, 15], [.6, .75, 1.0, 1.0, 1.0, 1.0])
-    mix *= sec
-    mix[0] = hp(mix[0], 22, 2)
-    mix[1] = hp(mix[1], 22, 2)
-    mix = sat(mix * .9, 1.3)
-    mix = mix / np.max(np.abs(mix)) * .66
-    mix *= np.minimum(1, tt / .35) * np.minimum(1, (DUR - tt) / 1.6) ** 1.5
-    wavfile.write(path_wav, SR, (np.clip(mix.T, -1, 1) * 32767).astype(np.int16))
-    if not quiet:
-        print(f"audio {DUR:.1f}s peak {np.max(np.abs(mix)):.2f}")
-    return ev
+def pluck(m, g=0.3, fc=5000, dur16=1.6):
+    f = mid(m); n = int(S16 * dur16 * SR); t = np.arange(n) / SR
+    x = blep_saw(f, n) * 0.6 + blep_saw(f * 1.004, n, 0.3) * 0.4
+    return lowpass(x, fc) * np.exp(-t * 17) * g
 
+def supersaw(m, dur_b, g=0.2, fc=7500, att=0.01, rel=0.12, dets=(-21, -12, -5, 0, 5, 12, 21)):
+    f0 = mid(m); n = int(dur_b * SPB * SR); x = np.zeros(n)
+    for d in dets:
+        x += blep_saw(f0 * 2 ** (d / 1200), n, rng.random())
+    x = lowpass(x / len(dets), fc)
+    return x * adsr(n, att, 0.1, 0.85, rel) * g
 
-if __name__ == "__main__":
-    import sys
-    render_audio(sys.argv[1] if len(sys.argv) > 1 else "score.wav")
+def pad_chord(b, ch, g=0.12):
+    for m in ch:
+        x = supersaw(m + 12, 4.3, g=g, fc=1800, att=0.5, rel=0.4, dets=(-14, -6, 0, 7, 15))
+        put(bt(b), x, 1.0, pan=rng.uniform(-.5, .5), send=0.25)
+
+# ---------- arrangement
+def on(b, ranges): return any(a <= b < e for a, e in ranges)
+KICK = [(8, 48), (64, 128)]
+BASS = [(16, 48), (64, 108), (112, 128)]
+HATC = [(8, 48), (56, 64), (64, 128)]
+HATO = [(16, 48), (64, 128)]
+CLAP = [(16, 48), (64, 128)]
+ARP = [(0, 128)]
+
+for b in range(TOTAL):
+    if on(b, KICK):
+        kick(b, 1.0 if b >= 16 else 0.8)
+kick(128, 1.0)
+for s in range(TOTAL * 4):
+    b = s / 4; bar = int(b // 4) % 4
+    if on(int(b), BASS) and s % 4 != 0:
+        slot = s % 4
+        bass_note(b, ROOT[bar], 0.42 if slot != 3 else 0.34, octave=1 if slot == 3 else 0)
+for s in range(TOTAL * 4):
+    b = s / 4
+    if on(int(b), HATC) and s % 4 != 2:
+        hat(b, 0.3 if s % 2 else 0.18)
+    if on(int(b), HATO) and s % 4 == 2:
+        hat(b, 0.6, True)
+for b in range(TOTAL):
+    if on(b, CLAP) and b % 2 == 1:
+        clap(b, 0.9)
+    if 108 <= b < 120:
+        clap(b + 0.5, 0.25)
+
+def roll(b0, b1, v0=0.2, v1=0.8):
+    s = b0
+    while s < b1:
+        x = (s - b0) / (b1 - b0); step = 0.5 if x < 0.4 else (0.25 if x < 0.8 else 0.125)
+        snare_hit(s, v0 + (v1 - v0) * x, 190 + 260 * x); s += step
+roll(12, 16, 0.2, 0.9); roll(56, 64, 0.15, 1.0); roll(116, 120, 0.2, 0.9); roll(104, 108, 0.15, 0.7)
+riser(4, 16, 0.5); riser(52, 64, 0.6); riser(100, 108, 0.4); riser(114, 120, 0.4)
+for b in (16, 64, 88, 120, 128):
+    impact(b, 0.95 if b in (16, 64, 128) else 0.7)
+impact(24, 0.35, False); impact(48, 0.5); impact(108, 0.5, False)
+sweep_down(48, 52, 0.25); sweep_down(88, 92, 0.2)
+
+# arp plucks with ping-pong delay
+ARPB = np.zeros(N, np.float32)
+PAT = [0, 1, 2, 3, 2, 1, 3, 2, 0, 1, 2, 3, 1, 2, 3, 2]
+for s in range(TOTAL * 4):
+    b = s / 4; bi = int(b)
+    bar = bi // 4 % 4; ch = CH[bar]
+    tones = [ch[0] + 24, ch[1] + 24, ch[2] + 24, ch[0] + 36]
+    fc = 1800 + 4200 * min(1, b / 24) if b < 48 else (3200 if b < 64 else 6200)
+    g = 0.22 if b < 16 else (0.2 if b < 64 else 0.3)
+    add(ARPB, bt(b), pluck(tones[PAT[s % 16]], g, fc))
+dry = ARPB.copy()
+put(0, dry, 2.6, send=0.18)
+for k in range(1, 6):
+    sh = k * 3 * int(S16 * SR)
+    sig = np.roll(dry, sh); sig[:sh] = 0
+    put(0, sig, 2.2 * 0.5 ** k, pan=0.7 if k % 2 else -0.7, send=0.2)
+
+for bar_i in range(TOTAL // 4 + 1):
+    b = bar_i * 4
+    if b < TOTAL:
+        pad_chord(b, CH[bar_i % 4], 0.22 if b < 16 else 0.28)
+
+PH = [[(0, 81, 1.5), (1.5, 86, .5), (2, 84, 1), (3, 81, 1)], [(4, 82, 1.5), (5.5, 86, .5), (6, 84, 1), (7, 82, 1)],
+      [(8, 81, 1.5), (9.5, 84, .5), (10, 89, 1), (11, 88, 1)], [(12, 84, 1.5), (13.5, 88, .5), (14, 86, 1), (15, 84, 1)]]
+LEADB = np.zeros(N, np.float32)
+def lead_phrase(b0, g, up=False):
+    for bar in PH:
+        for (o, m, d) in bar:
+            if b0 + o >= 128:
+                continue
+            add(LEADB, bt(b0 + o), supersaw(m + (12 if up else 0), d * 0.98, g=g, fc=8500))
+b = 24
+while b < 48:
+    lead_phrase(b, 0.16); b += 16
+b = 64
+while b < 128:
+    lead_phrase(b, 0.2, up=(b >= 88)); b += 16
+put(0, LEADB, 3.0, send=0.35)
+for bar in PH:
+    for (o, m, d) in bar:
+        if 48 + o < 60:
+            put(bt(48 + o), pluck(m, 0.35, 3500, 4.5), 2.5, pan=0.2, send=0.7)
+
+# ---------- sidechain
+duck = np.ones(N, np.float32)
+for kb in KICKS:
+    i = bt(kb); n = int(0.30 * SR); x = np.arange(n) / SR
+    c = 1 - 0.75 * (1 - np.clip(x / 0.17, 0, 1) ** 1.6)
+    end = min(N, i + n); duck[i:end] = np.minimum(duck[i:end], c[:end - i])
+KB = np.zeros(N, np.float32)
+for kb in KICKS:
+    add(KB, bt(kb), KSIG, 1.0)
+Lm = (L - KB) * duck + KB; Rm = (R - KB) * duck + KB
+
+irn = int(1.9 * SR); ti = np.arange(irn) / SR
+irl = rng.standard_normal(irn) * np.exp(-ti / 0.5); irr = rng.standard_normal(irn) * np.exp(-ti / 0.5)
+bhp, ahp = signal.butter(1, 300 / (SR / 2), 'high')
+irl = lowpass(signal.lfilter(bhp, ahp, irl), 7000); irr = lowpass(signal.lfilter(bhp, ahp, irr), 7000)
+sendd = SEND * duck ** 0.5
+Lm += signal.fftconvolve(sendd, irl / 120)[:N].astype(np.float32) * 0.55
+Rm += signal.fftconvolve(sendd, irr / 120)[:N].astype(np.float32) * 0.55
+
+mask = np.ones(N, np.float32)
+for g0 in (15.5, 63.5):
+    a, e = bt(g0), bt(g0 + 0.5)
+    mask[a:a + 300] = np.linspace(1, 0.04, 300); mask[a + 300:e] = 0.04
+fade = int(1.4 * SR); mask[-fade:] *= np.linspace(1, 0, fade) ** 1.5
+Lm *= mask; Rm *= mask
+bloom = np.clip(np.arange(N) / (4 * SPB * SR), 0, 1) ** 0.7 * 0.3 + 0.7
+Lm *= bloom; Rm *= bloom
+
+bhp2, ahp2 = signal.butter(2, 28 / (SR / 2), 'high')
+Lm = signal.lfilter(bhp2, ahp2, Lm); Rm = signal.lfilter(bhp2, ahp2, Rm)
+pk = max(np.abs(Lm).max(), np.abs(Rm).max())
+g = 1.9 / pk
+Lm = np.tanh(Lm * g * 1.15) / np.tanh(1.15); Rm = np.tanh(Rm * g * 1.15) / np.tanh(1.15)
+out = np.stack([Lm, Rm], 1); out *= 0.93 / np.abs(out).max()
+wavfile.write("score.wav", SR, (out * 32767).astype(np.int16))
+
+mono = out.mean(1); FPS = 30; nf = int(DUR * FPS); hop = SR // FPS
+lo_b, lo_a = signal.butter(3, 140 / (SR / 2), 'low'); hi_b, hi_a = signal.butter(3, 4500 / (SR / 2), 'high')
+lo = signal.lfilter(lo_b, lo_a, mono); hi = signal.lfilter(hi_b, hi_a, mono)
+def frames(x): return np.array([np.sqrt(np.mean(x[i * hop:(i + 1) * hop] ** 2) + 1e-12) for i in range(nf)])
+nzf = lambda v: np.clip(v / np.percentile(v, 98), 0, 1.3)
+np.save("bands.npy", np.stack([nzf(frames(lo)), nzf(frames(hi)), nzf(frames(mono))], 1).astype(np.float32))
+np.save("kicks.npy", np.array(KICKS, np.float32))
+print("dur", DUR, "frames", nf, "kicks", len(KICKS), "peak", np.abs(out).max(), "rms", np.sqrt((out ** 2).mean()))

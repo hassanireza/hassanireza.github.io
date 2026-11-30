@@ -1,522 +1,474 @@
-"""WOODLAND CHESS promo: 15 s, epic and philosophical, rendered entirely in code.
+"""Woodland Chess: Play with Intent. 1280x720 16:9, 30 fps, 55.7 s. Everything is code: dot particles, kinetic type, HUD.
+   python wc_score.py                                     score.wav + bands.npy + kicks.npy
+   python woodland_chess_promo.py --save promo.mp4        render and mux the score
+   python woodland_chess_promo.py --stills 3,10,20        PNG stills into ./stills
+Abyssal Liturgy colours only: Void ground, Bone and Fog type, silver dots. Type and dot shapes never share space: columns, bands and a dot keep-out.
+Picture and music share one clock: 140 BPM, 130 beats, every phrase is placed on a beat."""
+import argparse, math, os, subprocess, sys, time
+import numpy as np, cv2
+from PIL import Image, ImageDraw, ImageFont
 
-    python woodland_chess_promo.py --save promo.mp4                 # 1920x1080
-    python woodland_chess_promo.py --save promo_vertical.mp4 --vertical    # 1080x1920 for Reels / Shorts / TikTok
-    python woodland_chess_promo.py --width 960 --sheet 1,3,4,5 ... # quick contact sheet
+W, H, FPS = 1280, 720, 30
+BPM = 140; SPB = 60 / BPM; TOTAL = 130
+NF = int(TOTAL * SPB * FPS)
+HERE = os.path.dirname(os.path.abspath(__file__))
+if not os.path.exists(os.path.join(HERE, 'kicks.npy')):                  # first run: synthesise the score (score.wav + kick times)
+    subprocess.check_call([sys.executable, os.path.join(HERE, 'wc_score.py')], cwd=HERE)
+KICKS = np.load(os.path.join(HERE, 'kicks.npy')) * SPB          # seconds
+# Abyssal Liturgy: Cormorant Garamond italic (display), Jost (body), JetBrains Mono (utility). file, variable weight
+FONTS = {'D': ('CormorantGaramond-Italic[wght].ttf', 430), 'S': ('CormorantGaramond-Italic[wght].ttf', 450),
+         'J': ('Jost[wght].ttf', 450), 'M': ('JetBrainsMono[wght].ttf', 450), 'B': ('JetBrainsMono[wght].ttf', 550)}
+BONE = np.array([230, 227, 218], np.float32); FOG = np.array([154, 163, 168], np.float32); VOID = np.array([8, 9, 11], np.float32)
 
-Everything is drawn from the repo's own assets: the trident mark, the cburnett pieces from src/pieces.ts,
-the Abyssal Liturgy tokens, Cormorant Garamond / Jost / JetBrains Mono. Pieces and the trident become point
-clouds; the clouds are pulled between shapes by exact critically damped springs. One score drives sound and
-picture: 90 BPM, 20 frames per beat.
-"""
-import argparse
-import os
-import time
-from pathlib import Path
+def clip(x, a=0.0, b=1.0): return np.clip(x, a, b)
+def eo(x): x = clip(x); return 1 - (1 - x) ** 3
+def eb(x): x = clip(x); return 1 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2
+def eio(x): x = clip(x); return x * x * (3 - 2 * x)
 
-import cv2
-import numpy as np
+# ------------------------------------------------------------------ text engine
+_F = {}; _G = {}; _L = {}
+def font(fk, size):
+    k = (fk, size)
+    if k not in _F:
+        f = ImageFont.truetype(os.path.join(HERE, 'fonts', FONTS[fk][0]), size)
+        try: f.set_variation_by_axes([FONTS[fk][1]])
+        except Exception: pass
+        _F[k] = f
+    return _F[k]
 
-import wc_core as c
-import wc_score as sc
-import wc_shapes as shp
-from wc_core import G, draw_word, eo, eo5, eio, ei, prog, lerp
+def glyph(fk, size, ch):
+    k = (fk, size, ch)
+    if k not in _G:
+        f = font(fk, size); asc, desc = f.getmetrics(); adv = f.getlength(ch); pad = int(size * 0.16) + 4
+        w = int(math.ceil(adv)) + 2 * pad; h = asc + desc + 2 * pad
+        im = Image.new('L', (w, h), 0); ImageDraw.Draw(im).text((pad, pad + asc), ch, font=f, fill=255, anchor='ls')
+        _G[k] = (np.asarray(im), adv, asc, desc)
+    return _G[k]
 
-HERE = Path(__file__).resolve().parent
-TAU = 2 * np.pi
-B = sc.BEAT
-bt = sc.bt
-N = 20000
+def line(fk, size, text, track=0.0):
+    k = (fk, size, text, track)
+    if k not in _L:
+        x = 0.0; L = []; asc = desc = 0
+        for ch in text:
+            m, adv, a, d = glyph(fk, size, ch); asc, desc = a, d
+            if ch == ' ' and fk in ('D', 'S', 'J'): adv += 0.16 * size          # open up word spaces in the serif and sans
+            L.append((ch, x, adv)); x += adv + track * size
+        _L[k] = (L, x - track * size, asc, desc)
+    return _L[k]
 
+def fit(fk, size, text, maxw, track=0.0):
+    while size > 20 and line(fk, size, text, track)[1] > maxw: size -= 6
+    return size
 
-class Promo:
-    def __init__(self, width=1920, vertical=False):
-        if vertical:
-            c.setup(width, int(round(width * 16 / 9)))
-        else:
-            c.setup(width)
-        self.V = vertical
-        self.cx, self.cy = G.dw / 2, G.dh / 2
-        self.events = sc.build_events()
-        self.env = c.Env(450, self.events)
-        self.cv, self.post = c.Canvas(), c.Post()
-        self.cloud = c.Cloud(N, seed=21)
-        self.cloud.alpha[:] = 0
-        self.cloud.talpha[:] = 0
-        self.spl = c.Splat()
-        self.words, self.shapes = {}, {}
-        self.i, self.t = -1, 0.0
-        self.sched, self.sched_i = [], 0
-        r = np.random.default_rng(5)
-        self.dust = dict(x=r.random(380) * G.dw, y=r.random(380) * G.dh, vx=(r.random(380) - .5) * 8, vy=-(r.random(380) * 7 + 2), z=r.random(380), ph=r.random(380) * TAU)
-        # layout: landscape = art right, copy left; portrait = art top, copy bottom
-        if vertical:
-            self.art = (self.cx, 680.0)
-            self.tx, self.talign = self.cx, "center"
-        else:
-            self.art = (1420.0, self.cy)
-            self.tx, self.talign = 150.0, "left"
-        self.schedule()
+def blit(layer, m, cx, cy, a):
+    h, w = m.shape; x0 = int(round(cx - w / 2)); y0 = int(round(cy - h / 2))
+    xa, ya, xb, yb = max(0, x0), max(0, y0), min(W, x0 + w), min(H, y0 + h)
+    if xa >= xb or ya >= yb: return
+    layer[ya:yb, xa:xb] += m[ya - y0:yb - y0, xa - x0:xb - x0].astype(np.float32) * (a / 255.0)
 
-    # ---------------------------------------------------------------- caches
-    def W(self, text, kind="serif", size=200, wght=400, tr=0.0, upper=False):
-        k = (text, kind, size, wght, tr, upper, G.W)
-        if k not in self.words:
-            self.words[k] = c.Word(text, kind, size, wght, tr, upper)
-        return self.words[k]
+def draw_text(LB, LF, E, tb):
+    """LB = Bone alpha layer, LF = Fog alpha layer. Letters arrive on the beat and are then perfectly still and crisp."""
+    b0, b1, text, fk, size, x, y, anc, mode, stag, col, track = E
+    tl = tb - b0
+    if callable(text): text = text(tb)
+    L, wid, asc, desc = line(fk, size, text, track)
+    ox = x if anc == 'l' else (x - wid / 2 if anc == 'c' else x - wid)
+    out = float(clip((tb - (b1 - 0.07)) / 0.07)) if (b1 - b0) >= 0.75 else 0.0; cyo = (desc - asc) / 2
+    layer = LB if col == 'bone' else LF
+    for i, (ch, lx, adv) in enumerate(L):
+        if ch == ' ': continue
+        p = (tl - i * stag) / (0.30 if mode != 'wipe' else 0.10) + (0.2 if mode == 'slam' else 0.0)
+        if p <= 0: continue
+        pp = float(clip(p)); m = glyph(fk, size, ch)[0]
+        cx = ox + lx + adv / 2; cy = y + cyo; a = min(1.0, pp * 5) * (1 - out)
+        if mode == 'slam':
+            s = 1 + 0.45 * (1 - float(eb(pp)))
+            if abs(s - 1) > 0.01: m = cv2.resize(m, None, fx=s, fy=s, interpolation=cv2.INTER_LINEAR)
+        elif mode == 'rise': cy += 30 * (1 - float(eo(pp)))
+        blit(layer, m, cx, cy, a)
 
-    def fit(self, text, kind, size, max_w, wght=400, tr=0.0):
-        f = c.font(kind, size * G.u, wght)
-        w = f.getlength(text) / G.u + tr * max(0, len(text) - 1)
-        return self.W(text, kind, int(size * min(1.0, max_w / w)), wght, tr)
+TEXT = []
+SAFE_L, SAFE_R, SAFE_T, SAFE_B = 88, 1192, 100, 612          # type never leaves this box (HUD owns the rim)
+def tx(b0, b1, text, fk, size, x, y, anc='l', mode='slam', stag=0.1, col='bone', maxw=None, track=0.0):
+    if maxw and not callable(text): size = fit(fk, size, text, maxw, track)
+    if not callable(text): stag = min(stag, 0.5 * (b1 - b0) / max(len(text), 1))      # every word is fully on screen by half its life
+    TEXT.append((b0, b1, text, fk, size, x, y, anc, mode, stag, col, track))
+def eyebrow(b0, b1, text, x, y, anc='l', size=22, col='fog', stag=0.025):
+    tx(b0, b1, text, 'M', size, x, y, anc, 'wipe', stag, col, track=0.12)
 
-    def shape(self, name, **kw):
-        key = (name, tuple(sorted(kw.items())))
-        if key in self.shapes:
-            return self.shapes[key].copy()
-        r = np.random.default_rng(abs(hash(name)) % 9999 + 11)
-        a = HERE / "assets"
-        if name in ("p", "n", "b", "r", "q", "k"):
-            p2 = c.svg_points(a / "pieces" / f"{name}.png", N, r, kw.get("size", 620), (0, 0), thresh=40)
-            z = (r.random(N).astype(np.float32) - .5) * kw.get("depth", 70)
-            P = np.concatenate([p2, z[:, None]], 1)
-        elif name == "trident":
-            p2 = c.svg_points(a / "trident.png", N, r, kw.get("size", 720), (0, 0), thresh=40)
-            z = (r.random(N).astype(np.float32) - .5) * 40
-            P = np.concatenate([p2, z[:, None]], 1)
-        elif name == "lockup":      # trident inside the dashed halo
-            t = c.svg_points(a / "trident.png", N, r, 560, (0, 0), thresh=40)
-            tp = np.concatenate([t, np.zeros((N, 1), np.float32)], 1)
-            h = shp.halo(N, r)
-            m = int(N * .56)
-            P = np.concatenate([tp[:m], h[:N - m]], 0)
-        elif name == "vortex":
-            P = shp.galaxy(N, r, 700, 2, 6.0)
-        else:
-            P = shp.shape_for(name, N, r) if name not in ("halo", "chip", "globe", "board") else \
-                {"halo": shp.halo, "chip": shp.chip, "globe": shp.globe, "board": shp.board_flat}[name](N, r)
-        self.shapes[key] = P.astype(np.float32)
-        return P.astype(np.float32).copy()
+D, S, M, B, J = 'D', 'S', 'M', 'B', 'J'
+CX = 640; COLW = 540; FULLW = SAFE_R - SAFE_L
+DESC = 0.30                                                     # descender depth as a fraction of size; eyebrows sit below it
+def head(b0, b1, text, base, size, maxw=COLW, anc='l', x=SAFE_L, mode='slam', stag=0.1):
+    """One headline line. Returns the y of its lowest possible ink so the next element can sit clear of it."""
+    sz = fit(D, size, text, maxw); tx(b0, b1, text, D, sz, x, base, anc, mode, stag, 'bone'); return base + int(DESC * sz)
+def stack(b0, b1, l1, l2, base, size, maxw=COLW, t2=None, b2=None):
+    """Two headline lines, one size, line gap 1.18 x size so descenders never touch ascenders."""
+    sz = min(fit(D, size, l1, maxw), fit(D, size, l2, maxw)); y2 = base + int(1.18 * sz)
+    tx(b0, b1, l1, D, sz, SAFE_L, base, 'l', 'slam', 0.1); tx(t2 if t2 else b0 + 0.5, b2 if b2 else b1, l2, D, sz, SAFE_L, y2, 'l', 'slam', 0.1)
+    return y2 + int(DESC * sz)
+def sub(b0, b1, text, low, x=SAFE_L, size=22, anc='l', col='fog'):
+    eyebrow(b0, b1, text, x, low + 44, anc, size, col)
+def mid(b0, b1, text, y=440, size=240, mode='slam'): tx(b0, b1, text, D, size, CX, y, 'c', mode, 0.08, 'bone', maxw=1000)
+LOGO = fit(D, 190, 'Woodland', COLW)
+# ---- 0-16 intro. Starts mid-position (White to move) and lets the viewer's own knowledge of the game do the work.
+eyebrow(0, 2, 'WHITE TO MOVE', CX, 400, 'c', 30)
+mid(2, 4, 'Your move.'); mid(4, 6, 'Same board.'); mid(6, 8, 'New edge.')
+for b, w, sb in ((8, 'Stockfish.', 'THE ENGINE'), (9, 'Lichess.', 'THE NETWORK'), (10, 'Analysis.', 'THE REVIEW'), (11, 'Lessons.', 'THE LIBRARY')):
+    mid(b, b + 1, w); eyebrow(b, b + 1, sb, CX, 440 + int(DESC * 240) + 44, 'c', 26)
+mid(12, 14, 'One app.', 440, 250); mid(14, 15.5, 'Play with intent.', 440, 160, 'rise')
+# ---- 16-24 drop I: logo (text column left, mark right)
+tx(16, 24, 'Woodland', D, LOGO, SAFE_L, 270); y2 = 270 + int(1.18 * LOGO); tx(17, 24, 'Chess', D, LOGO, SAFE_L, y2)
+tx(19.5, 24, 'Play with intent.', S, 64, SAFE_L, y2 + 84, 'l', 'rise', 0.03)
+eyebrow(20.5, 24, 'AI  ·  MULTIPLAYER  ·  ANALYZE  ·  LEARN', SAFE_L, y2 + 140, 'l', 20)
+# ---- 24-48 AI
+low = head(24, 28, 'Play the AI.', 240, 180, FULLW); sub(26.5, 28, 'VS STOCKFISH 18 LITE', low, size=24)
+low = stack(28, 32, 'Stockfish', '18', 240, 150, t2=28.5)
+sub(29.5, 32, 'THE ENGINE RUNS ON YOUR DEVICE', low); eyebrow(30.5, 32, 'WEBASSEMBLY  ·  NO SERVER', SAFE_L, low + 82, 'l', 22)
+tx(28, 32, lambda tb: 'DEPTH %02d   EVAL %+.2f' % (min(28, 8 + int((tb - 28) * 20)), 0.3 + 0.9 * math.sin(tb * 2.1)), B, 26, SAFE_L, low + 140, 'l', 'static', 0, 'bone')
+head(32, 36, 'Three levels.', 240, 180, FULLW)
+for b, w, x in ((32.5, 'RELAXED', 330), (33.5, 'CLASSIC', 640), (34.5, 'EXPERT', 950)):
+    tx(b, 36, w, B, 24, x, 606, 'c', 'wipe', 0.04, 'bone', track=0.16)
+head(36, 40, 'Ten playing schools.', 190, 120, FULLW)
+SCH = ['ATTACKING', 'DYNAMIC', 'POSITIONAL', 'DEFENSIVE', 'SOVIET', 'BRITISH', 'HUNGARIAN', 'CLASSICAL GERMAN', 'AMERICAN', 'UNIVERSAL']
+SC_C = (640, 425); SC_R = 118
+for s_, nm in enumerate(SCH):
+    a = -math.pi / 2 + s_ * 2 * math.pi / 10; lx = SC_C[0] + (SC_R + 34) * math.cos(a); ly = SC_C[1] + (SC_R + 34) * math.sin(a) + 8
+    anc = 'l' if math.cos(a) > 0.3 else ('r' if math.cos(a) < -0.3 else 'c')
+    tx(36.5 + s_ * 0.22, 40, nm, 'M', 22, lx, ly, anc, 'wipe', 0.02, 'bone', track=0.08)
+for b0_, b1_, w_ in ((40, 42, 'No account.'), (42, 44, 'No server.'), (44, 45, 'Just'), (45, 48, 'play.')):
+    low = head(b0_, b1_, w_, 240, 190, FULLW)
+low = 240 + int(DESC * 190); sub(40.3, 47.6, 'THE COMPUTER MODE NEEDS NO LOGIN AND NO BACKEND', low)
+# ---- 48-64 Lichess
+low = stack(48, 52, 'Play', 'online.', 250, 170, t2=48.5); sub(49, 52, 'MULTIPLAYER  ·  REAL PEOPLE', low)
+low = head(52, 56, 'Lichess.', 290, 165); sub(53, 56, 'SIGN IN WITH YOUR LICHESS ACCOUNT', low); eyebrow(54, 56, 'BOARD API  ·  OAUTH WITH PKCE', SAFE_L, low + 82, 'l', 22)
+stack(56, 58, 'Real', 'opponents.', 250, 140, t2=56.5); stack(58, 60, 'Live', 'games.', 250, 140, t2=58.5)
+for b, w in ((60, 'Now'), (61, 'see'), (62, 'your'), (63, 'style.')):
+    mid(b, b + 1 if b < 63 else 63.5, w, 450, 260)
+# ---- 64-88 analyze
+low = head(64, 68, 'Analyze.', 280, 160); sub(65, 68, 'EVERY GAME  ·  EVERY MOVE', low)
+low = stack(68, 72, 'Your', 'style.', 240, 160, t2=68.5); sub(69, 72, 'ATTACK  ·  FOCUS  ·  DEFEND', low)
+RADC = (946, 385); RADR = 150
+tx(68.3, 72, 'ATTACK', B, 24, RADC[0], RADC[1] - RADR - 28, 'c', 'wipe', 0.05, 'bone', track=0.16)
+tx(68.6, 72, 'FOCUS', B, 24, RADC[0] + RADR * 0.866 + 22, RADC[1] + RADR * 0.5 + 30, 'l', 'wipe', 0.05, 'bone', track=0.16)
+tx(68.9, 72, 'DEFEND', B, 24, RADC[0] - RADR * 0.866 - 22, RADC[1] + RADR * 0.5 + 30, 'r', 'wipe', 0.05, 'bone', track=0.16)
+low = stack(72, 76, 'Closest', 'players.', 240, 130, maxw=470, t2=72.5); sub(73, 76, 'FROM YOUR GAMES', low)
+PL = [('Tal', 91), ('Kasparov', 84), ('Capablanca', 77), ('Petrosian', 71), ('Carlsen', 66)]
+for i, (n, v) in enumerate(PL):
+    yy = 222 + i * 92
+    tx(72.5 + i * 0.4, 76, n, J, 30, 610, yy + 10, 'l', 'wipe', 0.04, 'bone')
+    tx(72.9 + i * 0.4, 76, (lambda vv, ii: (lambda tb: '%d%%' % int(vv * eo((tb - 72.9 - ii * 0.4) / 1.2))))(v, i), B, 26, SAFE_R, yy + 10, 'r', 'static', 0, 'bone')
+low = head(76, 80, 'Move by move.', 240, 180, FULLW); sub(77, 80, 'STOCKFISH REVIEWS YOUR GAMES ON YOUR DEVICE', low)
+stack(80, 84, 'Five things', 'to work on.', 250, 150, maxw=470, t2=80.5)
+FT = ['Accuracy', 'Tactical errors', 'Squandered advantages', 'Critical moments', 'Endgame edge']
+for i, n in enumerate(FT):
+    yy = 222 + i * 92
+    tx(80.3 + i * 0.5, 84, '0%d' % (i + 1), 'M', 22, 600, yy + 10, 'l', 'wipe', 0.04, 'fog')
+    tx(80.3 + i * 0.5, 84, n, J, 28, 648, yy + 10, 'l', 'wipe', 0.03, 'bone')
+stack(84, 88, 'Your', 'games.', 250, 170, t2=84.5, b2=86); head(86, 88, 'device.', 250 + int(1.18 * fit(D, 170, 'games.', COLW)), fit(D, 170, 'games.', COLW))
+# ---- 88-108 learn
+low = head(88, 92, 'Learn.', 320, 200); sub(89.5, 92, 'STUDY THE BOARD', low, size=26)
+for b0_, b1_, w_ in ((92, 93, 'Tactics.'), (93, 94, 'Strategy.'), (94, 96, 'Lore.')): head(b0_, b1_, w_, 280, 160)
+low = 280 + int(DESC * 160)
+sub(92.2, 93, 'TO SHARPEN YOUR PLAY', low); sub(93.2, 94, 'TO GUIDE IT', low); sub(94.2, 96, 'THE STORIES AND SCIENCE BEHIND THE GAME', low)
+low = stack(96, 100, 'Rated', 'puzzles.', 240, 150, t2=96.5); tx(97.5, 100, 'from the Lichess puzzle database', S, 40, SAFE_L, low + 52, 'l', 'rise', 0.02, 'bone', maxw=COLW)
+head(100, 101, 'Hints.', 280, 160); head(101, 102, 'Streaks.', 280, 160)
+low = stack(102, 104, 'Daily', 'challenge.', 240, 150, t2=102.5); sub(100.2, 104, 'RATINGS  ·  THEMES  ·  ACHIEVEMENTS', low)
+for b, w in ((104, 'Get'), (105, 'sharper'), (106, 'every'), (107, 'day.')): mid(b, b + 1, w, 450, 260)
+# ---- 108-120 montage: word in the top band, its shape in the band below
+WORDS = [('AI', 'STOCKFISH'), ('Online', 'LICHESS'), ('Analyze', 'YOUR STYLE'), ('Learn', 'TACTICS')]
+for i in range(4):
+    mid(108 + i, 109 + i, WORDS[i][0], 255, 200); eyebrow(108 + i, 109 + i, WORDS[i][1], CX, 255 + int(DESC * 200) + 44, 'c', 26, 'fog', 0.02)
+for i in range(8): mid(112 + i * 0.5, 112.5 + i * 0.5, WORDS[i % 4][0], 255, 200)
+for i in range(16): mid(116 + i * 0.25, 116.25 + i * 0.25, WORDS[i % 4][0], 255, 200)
+# ---- 120-130 call to action
+tx(120, 130, 'Woodland', D, LOGO, SAFE_L, 270); tx(120.5, 130, 'Chess', D, LOGO, SAFE_L, y2)
+tx(122, 130, 'Play with intent.', S, 64, SAFE_L, y2 + 84, 'l', 'rise', 0.03)
+tx(124, 130, 'woodlandchess.github.io', B, 26, SAFE_L, y2 + 140, 'l', 'wipe', 0.03, 'bone', track=0.06)
 
-    def off(self, P, dx, dy):
-        P = P.copy()
-        P[:, 0] += dx - self.cx
-        P[:, 1] += dy - self.cy
-        return P
+# ------------------------------------------------------------------ particles
+NP = 4200
+IDX = np.arange(NP); U = IDX / NP
+rs = np.random.default_rng(5); R1, R2, R3 = rs.random(NP), rs.random(NP), rs.random(NP)
+G1 = rs.standard_normal(NP); G2 = rs.standard_normal(NP)
+def pts(x, y): return np.stack([x, y], 1).astype(np.float32)
 
-    # ---------------------------------------------------------------- schedule of cloud targets
-    def schedule(self):
-        S = self.sched
-        ax, ay = self.art
+def trident_points():
+    a = np.asarray(Image.open(os.path.join(HERE, 'assets', 'trident.png')))[..., 3]
+    m = (a > 140).astype(np.uint8); h0, w0 = a.shape
+    edge = m - cv2.erode(m, np.ones((9, 9), np.uint8)); ex, ey = np.nonzero(edge)[::-1]; ix, iy = np.nonzero(m)[::-1]
+    NT = 2400; ne = int(NT * 0.55)
+    se = rs.integers(0, len(ex), ne); si = rs.integers(0, len(ix), NT - ne)
+    xs = np.concatenate([ex[se], ix[si]]); ys = np.concatenate([ey[se], iy[si]])
+    return pts((xs - w0 / 2 + rs.uniform(-1, 1, NT)) / h0, (ys - h0 / 2 + rs.uniform(-1, 1, NT)) / h0)
+TRI = trident_points()
 
-        def at(b, fn):
-            S.append((bt(b), fn))
+def sh_swarm(tb, ke, sb, c=0.0):
+    r = (70 + 430 * np.sqrt(R1)) * (1 - 0.8 * c)
+    th = R2 * 6.2832 + tb * (0.5 - r / 900) * (1 + 2 * c)
+    return pts(640 + r * np.cos(th), 372 + r * np.sin(th) * 0.62)
+def sh_trident(tb, ke, sb, cx=942, cy=361, h=380):
+    s = h * (1 + 0.03 * math.sin(tb * 1.3) + 0.04 * ke); NT = len(TRI)
+    i = np.minimum(IDX, NT - 1); x = cx + TRI[i, 0] * s; y = cy + TRI[i, 1] * s
+    k = (IDX - NT) % 3; j = (IDX - NT) / (NP - NT); rad = (190 + 62 * k + 14 * ke) * h / 500
+    a = j * 6.2832 * 6 + tb * (0.35 + 0.22 * k) * np.where(k % 2, -1, 1)
+    halo = IDX >= NT
+    return pts(np.where(halo, cx + rad * np.cos(a), x), np.where(halo, cy + rad * np.sin(a), y))
+def sh_wave(tb, ke, sb):                          # band y 393..591
+    k = IDX % 5; x = 88 + (IDX // 5) / (NP / 5) * 1104; env = 0.6 + 0.6 * ke
+    y = 492 + (k - 2) * 20 + 36 * env * np.sin(x * 0.011 + tb * 2.6 + k * 0.7) + 16 * np.sin(x * 0.027 - tb * 4.1 + k)
+    return pts(x, y)
+def sh_rings(tb, ke, sb, cx=946, cy=361, r0=34, sp=38):
+    k = IDX % 6; r = (r0 + k * sp) * (1 + 0.05 * ke * (k + 1) / 6)
+    a = (IDX // 6) / (NP / 6) * 6.2832 + tb * (0.35 + 0.18 * k) * np.where(k % 2, -1, 1)
+    return pts(cx + r * np.cos(a), cy + r * np.sin(a))
+def sh_cols(tb, ke, sb):                          # bars on a baseline at y 572, 190 tall at most
+    g = IDX % 3; j = IDX // 3; col_ = j % 8; row = (j // 8) % 50
+    cxs = np.array([330, 640, 950])[g]
+    h = np.array([0.34, 0.68, 1.0])[g] * 190 * eo((sb - 0.5 - 1.0 * g) / 0.8) * (1 + 0.03 * ke)
+    bar = j < 400
+    spark_x = cxs + G1 * 60; spark_y = 572 - h - R1 * 50 - 10 * np.sin(tb * 3 + R2 * 6)
+    return pts(np.where(bar, cxs + (col_ - 3.5) * 21, spark_x), np.where(bar, 572 - (row / 49) * h, spark_y))
+def sh_schools(tb, ke, sb):
+    cx, cy = SC_C; n = 3000; g = IDX % 10
+    a = -math.pi / 2 + g * 2 * math.pi / 10
+    nx = cx + SC_R * np.cos(a); ny = cy + SC_R * np.sin(a); rr = (12 + 6 * ke) * np.sqrt(R1); th = R2 * 6.2832 + tb * 1.2
+    ring = IDX >= n; ra = (IDX - n) / (NP - n) * 6.2832 + tb * 0.4; rad = np.where(IDX % 2 == 0, SC_R, SC_R * 0.5)
+    x = np.where(ring, cx + rad * np.cos(ra), nx + rr * np.cos(th)); y = np.where(ring, cy + rad * np.sin(ra), ny + rr * np.sin(th))
+    return pts(x, y)
+def sh_grid(tb, ke, sb):                          # band y 370..598
+    i = IDX % 70; j = (IDX // 70) % 22; gr = IDX < 1540
+    x = 88 + i * (1104 / 69); y = 372 + j * (190 / 21)
+    y = y + (6 + 14 * ke) * np.sin(i * 0.36 + tb * 3.0 + j * 0.2) * (0.4 + j / 21)
+    sx = 88 + R1 * 1104; sy = 372 + ((R2 * 220 - tb * (40 + 60 * R3)) % 220)
+    return pts(np.where(gr, x, sx), np.where(gr, y, sy))
+_NODES = rs.random((26, 4)) * 6.28
+def sh_network(tb, ke, sb, cx=946, cy=365, sx=225, sy=220):
+    nx = cx + sx * np.sin(_NODES[:, 0] + tb * 0.19 * (1 + _NODES[:, 3] / 6.28)); ny = cy + sy * np.sin(_NODES[:, 1] + tb * 0.23 * (1 + _NODES[:, 2] / 6.28))
+    g = IDX % 26; e = IDX % 52; a = e % 26; b = (a + np.where(e < 26, 1, 5)) % 26
+    s = R1; ex = nx[a] + (nx[b] - nx[a]) * s; ey = ny[a] + (ny[b] - ny[a]) * s
+    cl = IDX < 2200; th = R2 * 6.2832 + tb * 2; rr = (7 + 5 * ke) * np.sqrt(R3) * 1.6
+    return pts(np.where(cl, nx[g] + rr * np.cos(th), ex), np.where(cl, ny[g] + rr * np.sin(th), ey))
+def sh_radar(tb, ke, sb, cx=None, cy=None, r=None):
+    cx = RADC[0] if cx is None else cx; cy = RADC[1] if cy is None else cy; r = (RADR if r is None else r) * (1 + 0.025 * ke)
+    ang = np.array([-90, 30, 150]) * math.pi / 180; v = np.array([0.82, 0.56, 0.70]) * eo((sb - 0.4) / 1.2)
+    v = v + 0.03 * np.sin(tb * 2 + np.array([0, 2, 4]))
+    D3 = np.stack([np.cos(ang), np.sin(ang)], 1)
+    fill = IDX >= 1300
+    w0 = R1 ** 0.5; w1 = R2 * (1 - w0); w2 = 1 - w0 - w1
+    px = cx + r * (w0 * v[0] * D3[0, 0] + w1 * v[1] * D3[1, 0] + w2 * v[2] * D3[2, 0]); py = cy + r * (w0 * v[0] * D3[0, 1] + w1 * v[1] * D3[1, 1] + w2 * v[2] * D3[2, 1])
+    ring = IDX % 3; q = ((IDX % 400) / 400); lv = 0.34 * (1 + ring); e = (IDX // 400) % 3
+    ax = D3[e, 0] * (1 - q) + D3[(e + 1) % 3, 0] * q; ay = D3[e, 1] * (1 - q) + D3[(e + 1) % 3, 1] * q
+    return pts(np.where(fill, px, cx + r * lv * ax), np.where(fill, py, cy + r * lv * ay))
+def sh_bars(tb, ke, sb, vals=(0.91, 0.84, 0.77, 0.71, 0.66), x0=800, sc=290, t0=0.5):
+    row = IDX % 5; j = IDX // 5; v = np.array(vals)[row] * eo((sb - t0 - 0.4 * row) / 1.2)
+    x = x0 + (j / (NP / 5)) * v * sc; y = 222 + row * 92 + ((j % 3) - 1) * 7 + 2 * np.sin(j * 0.5 + tb * 3)
+    return pts(x, y - 8)
+def sh_graph(tb, ke, sb):                         # band y 436..600
+    x = 88 + (IDX % 200) / 199 * 1104; k = IDX < 1500
+    cy_ = 490 + 34 * np.sin(x * 0.012 - tb * 1.4) + 20 * np.sin(x * 0.031 + tb * 2.2) * (0.6 + 0.6 * ke)
+    y = np.where(k, cy_ + (IDX % 3 - 1) * 4, cy_ + R1 * (600 - cy_))
+    x = np.where(k, x, 88 + np.floor((IDX % 200) / 4) * 4 / 199 * 1104)
+    return pts(x, y)
+def sh_ladder(tb, ke, sb, prog=None, x0=700, dx=52, dy=46, yb=598):
+    p = eio(sb / 3.6) if prog is None else prog
+    st = IDX % 9; j = IDX // 9; xs = x0 + st * dx; ys = yb - st * dy
+    on = clip(p * 9 - st); loc = j / (NP / 9)
+    tx_ = xs + loc * (dx - 8); ty_ = ys + R1 * 6 - (R2 > 0.7) * R3 * dy
+    sx = x0 - 36 + R2 * 30; sy = yb + R3 * 8
+    return pts(sx + (tx_ - sx) * on, sy + (ty_ - sy) * on + 2 * np.sin(j * 0.2 + tb * 4) * (1 - on))
+SHAPES = {'swarm': sh_swarm, 'trident': sh_trident, 'wave': sh_wave, 'rings': sh_rings, 'cols': sh_cols, 'schools': sh_schools,
+          'grid': sh_grid, 'network': sh_network, 'radar': sh_radar, 'bars': sh_bars, 'graph': sh_graph, 'ladder': sh_ladder}
+MR = {'cx': 640, 'cy': 495, 'r0': 20, 'sp': 18}                      # montage shapes sit in the band under the word
+MN = {'cx': 640, 'cy': 495, 'sx': 330, 'sy': 80}
+MD = {'cx': 640, 'cy': 495, 'r': 100}
+ML = {'prog': 1.0, 'x0': 460, 'dx': 40, 'dy': 17, 'yb': 596}
+# (beat, shape, spring K, wander, scatter impulse, kwargs)
+SCENES = [
+    (0, 'swarm', 2.5, 40, 0, {}), (4, 'swarm', 4.0, 25, 0, {'c': 0.15}), (8, 'swarm', 6.0, 20, 0, {'c': 0.3}), (12, 'swarm', 10.0, 10, 0, {'c': 0.6}),
+    (16, 'trident', 55, 2, 900, {}), (24, 'wave', 38, 3, 420, {}), (28, 'rings', 42, 2, 420, {}), (32, 'cols', 45, 2, 420, {}),
+    (36, 'schools', 42, 2, 420, {}), (40, 'grid', 40, 2, 420, {}), (48, 'network', 16, 6, 300, {}), (60, 'swarm', 10, 8, 200, {'c': 0.6}),
+    (64, 'radar', 50, 2, 900, {}), (72, 'bars', 45, 2, 360, {'x0': 790, 'sc': 300}), (76, 'graph', 40, 2, 360, {}),
+    (80, 'bars', 45, 2, 360, {'vals': (0.9, 0.74, 0.6, 0.48, 0.36), 'x0': 990, 'sc': 190}),
+    (84, 'rings', 42, 2, 360, {}), (88, 'ladder', 40, 2, 900, {}), (104, 'swarm', 10, 8, 300, {'c': 0.6}),
+    (108, 'rings', 50, 2, 500, MR), (109, 'network', 50, 2, 500, MN), (110, 'radar', 50, 2, 500, MD), (111, 'ladder', 50, 2, 500, ML),
+    (112, 'rings', 50, 2, 500, MR), (112.5, 'network', 50, 2, 500, MN), (113, 'radar', 50, 2, 500, MD), (113.5, 'ladder', 50, 2, 500, ML),
+    (114, 'rings', 50, 2, 500, MR), (114.5, 'network', 50, 2, 500, MN), (115, 'radar', 50, 2, 500, MD), (115.5, 'ladder', 50, 2, 500, ML),
+    (116, 'grid', 50, 2, 500, {}), (118, 'wave', 50, 3, 500, {}), (120, 'trident', 55, 2, 1100, {}),
+]
+def scene_at(tb):
+    k = 0
+    for i, s in enumerate(SCENES):
+        if tb >= s[0]: k = i
+    return k
+KICK_FRAME = np.array([np.sum(KICKS <= (f + 1) / FPS) - np.sum(KICKS <= f / FPS) for f in range(NF + 2)])
 
-        def tgt(s, P, om, stag=.6):
-            s.cloud.set_target(P, om, stag)
+def kick_env(t):
+    j = np.searchsorted(KICKS, t, side='right') - 1
+    return float(math.exp(-(t - KICKS[j]) * 9)) if j >= 0 and t - KICKS[j] < 0.7 else 0.0
 
-        def vis(s, a):
-            s.cloud.talpha[:] = a
+class Sim:
+    def __init__(self):
+        self.P = pts(rs.random(NP) * W, rs.random(NP) * H); self.V = np.zeros((NP, 2), np.float32); self.sc = -1
+        self.tr = np.zeros((H, W), np.float32)
+        self.rg = np.random.default_rng(1)
+    def step(self, f):
+        t = f / FPS; tb = t / SPB; ke = kick_env(t); k = scene_at(tb); s = SCENES[k]
+        if k != self.sc:
+            if self.sc >= 0 and s[4]:
+                d = self.P - np.array([[CX, 372]], np.float32); d /= (np.linalg.norm(d, axis=1, keepdims=True) + 1)
+                self.V += d * s[4] * (0.4 + 0.9 * R3[:, None])
+            self.sc = k
+        sb = tb - s[0]
+        sbx = sb
+        if s[1] in ('radar', 'ladder', 'rings', 'network') and s[0] >= 108 and s[0] < 116: sbx = sb + 1.6
+        T = SHAPES[s[1]](tb, ke, sbx, **s[5])
+        Kk, wn = s[2], s[3]
+        if s[1] == 'swarm' and 'c' in s[5]:
+            c0 = s[5]['c']; Kk = Kk
+        for _ in range(2):
+            dt = 1 / 60
+            A = (T - self.P) * Kk - self.V * (2 * math.sqrt(Kk) * 0.82)
+            A += wn * np.stack([np.sin(self.P[:, 1] * 0.013 + t * 1.7 + R1 * 6.28), np.cos(self.P[:, 0] * 0.011 - t * 1.3 + R2 * 6.28)], 1)
+            self.V += A * dt; self.P += self.V * dt
+        if KICK_FRAME[f] > 0 and s[1] not in ('swarm',) or (KICK_FRAME[f] > 0):
+            d = self.P - np.array([[CX, 372]], np.float32); d /= (np.linalg.norm(d, axis=1, keepdims=True) + 1)
+            self.V += d * (70 + 90 * R3[:, None]) * (0.6 if s[1] != 'swarm' else 1.0)
+        return t, tb, ke, sb
 
-        at(0.0, lambda s: (setattr(s.cloud, "tgt", s.cloud.pos.copy())))
-        at(0.5, lambda s: (vis(s, 1.0), tgt(s, s.off(s.shape("vortex"), s.cx, s.cy), 1.1, 1.0)))
-        at(1.2, lambda s: tgt(s, s.off(s.shape("trident", size=760), ax, ay), 1.7, 1.2))
-        at(4.0, lambda s: (s.cloud.explode(520, spin=120), tgt(s, s.off(s.shape("lockup"), ax, ay), 4.0, .8)))
-        at(7.4, lambda s: tgt(s, s.off(s.shape("board") * np.array([1, 1, 1], np.float32), s.cx, s.cy + 120), 6.0, .5))
-        at(8.0, lambda s: (s.cloud.explode(900), tgt(s, s.off(s.shape("n", size=640), ax, ay), 13.0, .6)))
-        at(10.0, lambda s: (s.cloud.explode(900), tgt(s, s.off(s.shape("globe") * 1.15, ax, ay), 10.0, .6)))
-        at(12.0, lambda s: (s.cloud.explode(900), tgt(s, s.off(s.shape("r", size=640), ax, ay), 13.0, .6)))
-        at(14.0, lambda s: tgt(s, s.off(s.shape("vortex") * 1.2, s.cx, s.cy), 3.0, .9))
-        at(15.05, lambda s: tgt(s, np.random.default_rng(1).standard_normal((N, 3)).astype(np.float32) * 5, 11.0, .3))
-        at(15.5, lambda s: vis(s, 0.0))
-        at(15.98, lambda s: (setattr(s.cloud, "alpha", np.ones(N, np.float32)), vis(s, 1.0), s.cloud.explode(2000, spin=300),
-                             tgt(s, s.off(s.shape("lockup"), ax, ay), 3.0, .9)))
+def splat(P, wts):
+    x = P[:, 0]; y = P[:, 1]; x0 = np.floor(x).astype(np.int32); y0 = np.floor(y).astype(np.int32); fx = x - x0; fy = y - y0
+    ok = (x0 >= 0) & (x0 < W - 1) & (y0 >= 0) & (y0 < H - 1)
+    x0, y0, fx, fy, w = x0[ok], y0[ok], fx[ok], fy[ok], wts[ok]
+    img = np.zeros(H * W, np.float32); base = y0 * W + x0
+    for dx, dy, ww in ((0, 0, (1 - fx) * (1 - fy)), (1, 0, fx * (1 - fy)), (0, 1, (1 - fx) * fy), (1, 1, fx * fy)):
+        img += np.bincount(base + dy * W + dx, weights=w * ww, minlength=H * W).astype(np.float32)
+    return img.reshape(H, W)
 
-    # ---------------------------------------------------------------- per-frame plumbing
-    def begin(self, i):
-        self.i, self.t = i, i / 30.0
-        self.cv.clear()
-        self.fx = dict(bloom=.5, streak=.25, ca=0.0, grain=.012, flash=0.0, zoom=1.0, shake=(0.0, 0.0), glitch=[], fade=1.0,
-                       bars=0.0 if self.V else .128)
-        while self.sched_i < len(self.sched) and self.sched[self.sched_i][0] <= self.t + 1e-6:
-            self.sched[self.sched_i][1](self)
-            self.sched_i += 1
-        self.cloud.step(1 / 30.0)
+# ------------------------------------------------------------------ HUD, colour, post
+def make_lut():
+    # Abyssal Liturgy ramp for the dots: void -> charcoal -> oxidized silver -> bright silver -> bone; champagne only on rare glints
+    xs = np.array([0, .15, .45, .78, 1.0, 1.6, 2.0]); n = 2048; g = np.linspace(0, 2.0, n)
+    cols = np.array([[0, 0, 0], [22, 23, 25], [124, 136, 145], [201, 207, 210], [230, 227, 218], [240, 230, 208], [247, 238, 218]], np.float32)
+    return np.stack([np.interp(g, xs, cols[:, c]) for c in range(3)], 1).astype(np.uint8)
+LUT = make_lut()
+yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+rr = np.sqrt(((xx - W / 2) / (W / 2)) ** 2 + ((yy - H / 2) / (H / 2)) ** 2)
+VIG = (1.0 - 0.45 * clip(rr - 0.45, 0, 1) ** 1.4).astype(np.float32)[..., None]
+BG = np.tile(VOID[None, None], (H, W, 1)).astype(np.float32)                                  # flat Void #08090b: blacks stay black
+GRAIN = [np.random.default_rng(100 + i).standard_normal((H, W)).astype(np.float32) for i in range(4)]
+TABS = ['MULTIPLAYER', 'AI', 'HOME', 'LEARN', 'ANALYZE']
+TABX = [330, 485, 640, 795, 950]
+def tab_active(tb):
+    if tb < 16 or tb >= 128: return -1
+    if tb < 24: return 2
+    if tb < 48: return 1
+    if tb < 64: return 0
+    if tb < 88: return 4
+    if tb < 108: return 3
+    if tb < 120:
+        cyc = [1, 0, 4, 3]
+        return cyc[int(tb - 108) % 4] if tb < 112 else cyc[int((tb - 112) * 2) % 4] if tb < 116 else cyc[int((tb - 116) * 4) % 4]
+    return 2
 
-    def since(self, name, kind=None):
-        return self.env.since(name, self.i, kind)
+def hud(LB, LF, tb):
+    """Frame furniture. Everything is Fog or Bone at full strength so labels pass AA against the void."""
+    for (x, y, dx, dy) in ((30, 30, 1, 1), (W - 30, 30, -1, 1), (30, H - 30, 1, -1), (W - 30, H - 30, -1, -1)):
+        cv2.line(LF, (x, y), (x + 30 * dx, y), 0.9, 1, cv2.LINE_AA); cv2.line(LF, (x, y), (x, y + 30 * dy), 0.9, 1, cv2.LINE_AA)
+    bar = int(tb // 4) + 1; beat = int(tb % 4) + 1
+    for (txt, x, anc) in (('WOODLAND CHESS', 76, 'l'), ('BAR %02d.%d  ·  %d BPM' % (bar, beat, BPM), W - 76, 'r')):
+        L, wid, asc, desc = line(M, 20, txt, 0.12); ox = x if anc == 'l' else x - wid
+        for ch, lx, adv in L:
+            if ch != ' ': blit(LF, glyph(M, 20, ch)[0], ox + lx + adv / 2, 54, 1.0)
+    a = tab_active(tb)
+    for i, nm in enumerate(TABS):
+        L, wid, asc, desc = line(B, 20, nm, 0.12); on = (i == a); layer = LB if on else LF
+        for ch, lx, adv in L:
+            if ch != ' ': blit(layer, glyph(B, 20, ch)[0], TABX[i] - wid / 2 + lx + adv / 2, H - 50, 1.0)
+        if on:
+            cv2.line(LB, (int(TABX[i] - wid / 2), H - 34), (int(TABX[i] + wid / 2), H - 34), 1.0, 2, cv2.LINE_AA)
+    cv2.line(LF, (30, H - 14), (int(30 + (W - 60) * tb / TOTAL), H - 14), 0.9, 1, cv2.LINE_AA)
 
-    def pulse(self, name, decay=.12):
-        return self.env.pulse(name, self.i, decay)
+FLASH_B = (16, 64, 88, 120, 128)
+def render(sim, f, full=True):
+    t, tb, ke, sb = sim.step(f)
+    if not full: return None
+    rg = np.random.default_rng(f)
+    wts = (0.8 + 0.5 * R3 + 0.6 * ke).astype(np.float32)
+    dots = cv2.GaussianBlur(splat(sim.P, wts), (0, 0), 1.4) * 7.0
+    sim.tr *= 0.74; sim.tr += dots
+    z = 1.012; M_ = np.float32([[z, 0, (1 - z) * W / 2], [0, z, (1 - z) * H / 2]]); sim.tr = cv2.warpAffine(sim.tr, M_, (W, H), flags=cv2.INTER_LINEAR)
+    light = dots + sim.tr * 0.22
+    if ke > 0.5 and 8 <= tb < 126 and int(tb) % 4 == 0 and tb % 1 < 0.2:      # glitch slices: dots only, never the type
+        for _ in range(2):
+            y0 = int(rg.integers(60, H - 120)); hh = int(rg.integers(8, 40)); sh = int(rg.integers(-26, 26))
+            light[y0:y0 + hh] = np.roll(light[y0:y0 + hh], sh, axis=1)
+    pz = 0.012 * ke
+    for fb in FLASH_B:
+        if tb >= fb: pz += math.exp(-(tb - fb) * 5.5) * (0.06 if fb != 128 else 0.04)
+    if pz > 0.002:
+        z = 1 + pz; M_ = np.float32([[z, 0, (1 - z) * W / 2], [0, z, (1 - z) * H / 2]]); light = cv2.warpAffine(light, M_, (W, H), flags=cv2.INTER_LINEAR)
+    sm = cv2.resize(light, (W // 4, H // 4), interpolation=cv2.INTER_AREA)
+    b1 = cv2.resize(cv2.GaussianBlur(sm, (0, 0), 2.5), (W, H), interpolation=cv2.INTER_LINEAR)
+    light = light + 0.10 * b1
+    fl = 0.0
+    for fb in FLASH_B:
+        if tb >= fb: fl += math.exp(-(tb - fb) * 10) * 0.35
+    fl += 0.05 * ke * (tb >= 16)
+    if 116 <= tb < 120: fl += 0.12 * math.exp(-((tb * 4) % 1) * 5)
+    light = light + fl * 0.4
+    light = np.maximum(light - 0.05, 0)                                    # black point: faint haze snaps to pure Void
+    light = 1.1 * (1 - np.exp(-light / 1.0))
+    # type layers
+    LB = np.zeros((H, W), np.float32); LF = np.zeros((H, W), np.float32)
+    for E in TEXT:
+        if E[0] - 0.01 <= tb < E[1] + 0.001: draw_text(LB, LF, E, tb)
+    hud(LB, LF, tb)
+    aB = np.clip(LB, 0, 1); aF = np.clip(LF, 0, 1)
+    # knock the glow out from under every letter so Bone/Fog always sit on near-Void
+    # keep-out: dots fade out ~16 px before any letter or HUD mark, so type and shapes never overlap and nothing is darkened around the letters
+    plate = cv2.dilate(np.maximum(aB, aF), np.ones((33, 33), np.uint8))
+    keep = np.clip(cv2.GaussianBlur(plate, (0, 0), 6) * 1.8, 0, 1)
+    gate = 1.0
+    for g0 in (15.5, 63.5):
+        if g0 <= tb < g0 + 0.5: gate = 0.08
+    fade = float(clip(tb / 0.4) * clip((TOTAL - tb) / 1.3))
+    light = light * (1 - keep) * gate * fade
+    img = LUT[(clip(light, 0, 2.0) * (2047 / 2.0)).astype(np.int32)].astype(np.float32)
+    img = img * VIG + BG * fade
+    tf = fade * (1.0 if gate > 0.5 else 0.0)
+    for a_, c_ in ((aF, FOG), (aB, BONE)):
+        img = img * (1 - a_[..., None] * tf) + c_[None, None] * (a_[..., None] * tf)
+    gr = np.roll(GRAIN[f % 4], int(rg.integers(0, W)), axis=1)
+    img += gr[..., None] * 1.0
+    return np.clip(img, 0, 255).astype(np.uint8)
 
-    def hit(self):
-        """taiko + impact energy: punch, shake, chromatic split."""
-        k = max(self.pulse("taiko", .16), .8 * self.pulse("impact", .2))
-        self.fx["zoom"] *= 1 + .035 * k
-        self.fx["shake"] = (float(np.sin(self.i * 12.989) * 7 * k), float(np.sin(self.i * 78.233) * 7 * k))
-        self.fx["ca"] = max(self.fx["ca"], 2.8 * k)
-        d, s = self.since("impact")
-        self.fx["flash"] = max(self.fx["flash"], s * float(np.exp(-d / .05)) * .75)
-        if s * np.exp(-d / .05) > .3:
-            self.fx["flash_warm"] = .4
-        return k
-
-    def mono(self, text, x, y, size=22, v=150, align="left", tr=8.0, alpha=1.0):
-        draw_word(self.cv, self.W(text, "mono", size, 400, tr), x, y, align, alpha=alpha * v / 255.0)
-
-    def draw_cloud(self, gain=1.0, yaw=0.0, pitch=0.0, roll=0.0, cam_z=0.0, scale=1.0, cx=None, cy=None):
-        cl, u = self.cloud, G.u
-        X, Y, K, Z = cl.project(yaw, pitch, roll, cam_z, 1100.0, self.cx if cx is None else cx, self.cy if cy is None else cy, scale)
-        fog = np.clip(1.15 - (Z + 700) / 2600, .12, 1.0)
-        w = cl.bright * cl.alpha * gain * fog * np.clip(K, .35, 1.7)
-        size = cl.sizec.astype(np.int8) + (K > 1.25).astype(np.int8)
-        self.spl.draw(self.cv, X * u, Y * u, w, size, sizes=[1, 3, 5])
-
-    def draw_dust(self, gain=1.0):
-        d, t, u = self.dust, self.t, G.u
-        x = (d["x"] + d["vx"] * t * (.4 + d["z"])) % G.dw
-        y = (d["y"] + d["vy"] * t * (.4 + d["z"])) % G.dh
-        v = (30 + 150 * d["z"] ** 2) * (.55 + .45 * np.sin(t * 1.3 + d["ph"] * 3)) * gain
-        xi, yi = np.clip((x * u).astype(int), 0, G.W - 1), np.clip((y * u).astype(int), 0, G.H - 1)
-        np.maximum.at(self.cv.L, (yi, xi), v.astype(np.uint8))
-
-    def slam(self, word, x, y, since, dur=.3, tr0=230., blur0=150., align="left", alpha=1.0, extra_blur=0.0, sx=1.0, sy=1.0, dx=0.0):
-        p = prog(since, 0, dur)
-        e = eo5(p)
-        draw_word(self.cv, word, x + dx, y, align, alpha=alpha * float(np.clip(p * 5, 0, 1)), tr=lerp(tr0, 0.0, e),
-                  blur=lerp(blur0, 0.0, e) + extra_blur, sx=sx, sy=sy)
-
-    def shock(self, cx, cy, age, v=230, speed=2600., th=3., life=.9):
-        if 0 <= age <= life:
-            r, k = age * speed, 1 - age / life
-            self.cv.ring((cx, cy), r, v * k, th * (1 + 2 * k))
-            self.cv.ring((cx, cy), r * .82, v * k * .5, th)
-            self.cv.ring((cx, cy), r * 1.14, v * k * .3, 1.2)
-
-    def rays(self, cx, cy, v=60.0, n=46, spread=1.9, aim=-np.pi / 2, seed=2):
-        """volumetric light: long hairlines fanning from the trident's crown."""
-        r = np.random.default_rng(seed)
-        t = self.t
-        for j in range(n):
-            a = aim + (r.random() - .5) * spread
-            l = 300 + r.random() * 1500
-            f = .35 + .65 * (np.sin(t * (.6 + r.random()) + j) * .5 + .5)
-            self.cv.line((cx + np.cos(a) * 70, cy + np.sin(a) * 70), (cx + np.cos(a) * l, cy + np.sin(a) * l), v * f * (.3 + .7 * r.random()), 1 + int(r.random() * 2))
-
-    def board_hairlines(self, cx, cy, cell=120, v=26, k=1.0):
-        h = cell * 4
-        for j in range(9):
-            o = (j - 4) * cell
-            self.cv.line((cx - h, cy + o), (cx + h, cy + o), v * k, 1)
-            self.cv.line((cx + o, cy - h), (cx + o, cy + h), v * k, 1)
-
-    def trident_vec(self, cx, cy, scale=11.0, reveal=1.0, v=235, warm=False):
-        """the brand trident, drawn from its foot upward (hero reveal): shaft, collar, prongs, spear heads."""
-        cv_ = self.cv
-        g = lambda x, y: (cx + (x - 24) * scale, cy + (y - 24) * scale)
-        sh = np.clip(reveal * 1.6, 0, 1)
-        cv_.line(g(24, 44.5), (g(24, 44.5)[0], lerp(g(24, 44.5)[1], g(24, 12)[1], sh)), v, 2.6)
-        if reveal > .35:
-            q = np.clip((reveal - .35) * 3, 0, 1)
-            cv_.line(g(24, 37), g(24 - 4.5 * q, 37), v, 2.6)
-            cv_.line(g(24, 37), g(24 + 4.5 * q, 37), v, 2.6)
-        if reveal > .5:
-            q = np.clip((reveal - .5) * 2.2, 0, 1)
-            pl, pr = [], []
-            for tt in np.linspace(0, q, 24):
-                # left prong: from the junction at (24,31) curving out to (10,18.5) then up to (10,10)
-                if tt < .6:
-                    u_ = tt / .6
-                    x = lerp(24, 10, u_)
-                    y = 31 - (31 - 18.5) * (u_ ** 2.2) - 0 * u_
-                else:
-                    u_ = (tt - .6) / .4
-                    x, y = 10, lerp(18.5, 10, u_)
-                pl.append(g(x, y))
-                pr.append(g(48 - x, y))
-            if len(pl) > 1:
-                cv_.poly(pl, v, 2.6)
-                cv_.poly(pr, v, 2.6)
-        if reveal > .8:
-            q = np.clip((reveal - .8) * 5, 0, 1)
-            for H_ in ([(24, 2.5), (29.5, 12), (24, 9.8), (18.5, 12)], [(10, 3.5), (13.4, 10), (10, 8.6), (6.6, 10)], [(38, 3.5), (41.4, 10), (38, 8.6), (34.6, 10)]):
-                cv_.fill_poly([g(*p) for p in H_], 255 * q)
-        return g(24, 2.5)
-
-    # ---------------------------------------------------------------- scenes
-    def s_void(self):
-        t, cv = self.t, self.cv
-        b = t / B
-        ax, ay = self.art
-        heart = self.pulse("kick", .2)
-        self.fx["fade"] = float(eo(prog(t, 0.0, .6)))
-        self.draw_dust(.7)
-        ig = float(eo5(prog(t, bt(.5), bt(1.0))))
-        cv.disc((ax, ay + 220), 3 + 5 * heart, 255 * ig)
-        cv.ring((ax, ay + 220), 18 + 80 * heart, 110 * heart * ig, 1.2)
-        self.draw_cloud(gain=.95 * float(eo(prog(t, bt(.6), bt(1.6)))), yaw=t * .22, cx=self.cx, cy=self.cy, scale=1.0)
-        # halo rings open on each bell
-        R = [300, 372, 452, 540]
-        for k in range(4):
-            tk = bt(1.0 + .75 * k)
-            rv = float(eo5(prog(t, tk, tk + .55)))
-            if rv > 0:
-                a0 = (k * 83 + t * (10 + 4 * k) * (1 if k % 2 == 0 else -1)) % 360
-                ping = float(np.exp(-(t - tk) / .4)) if t > tk else 0.0
-                cv.ring((ax, ay), R[k], (200 - 26 * k) + 80 * ping, 2.2 - .3 * k, a0, a0 + 330 * rv)
-        rv = float(eo(prog(t, bt(2.6), bt(3.95))))
-        if rv > 0:
-            self.trident_vec(ax, ay + 30, 10.5, rv, 235 * min(1, rv * 1.4))
-        # shaft of light before the hit
-        self.rays(ax, ay - 250, 50 * float(prog(t, bt(2.5), bt(4))))
-        if t > bt(.5):
-            self.mono("WOODLAND CHESS", self.cx, G.dh * .5 - 400 if not self.V else 300, 22, 150 * float(eo(prog(t, bt(2), bt(3)))), "center", tr=18)
-        self.fx["ca"] = 3.0 * float(prog(t, bt(3), bt(4)))
-        self.fx["bloom"] = .55 + .3 * heart
-
-    def s_words(self):
-        t, cv = self.t, self.cv
-        ax, ay = self.art
-        k = self.hit()
-        since0 = t - bt(4)
-        self.shock(ax, ay, since0, 235, 2600, 3, .9)
-        self.rays(ax, ay - 250, 45 + 90 * k)
-        self.draw_cloud(gain=1.05 + .3 * k, yaw=.12 * np.sin(t * 1.2), scale=1.0 + .02 * k, cx=self.cx, cy=self.cy)
-        self.trident_vec(ax, ay + 30, 10.5, 1.0, 120)
-        for kk in range(4):
-            cv.ring((ax, ay), [300, 372, 452, 540][kk], 150 - 22 * kk, 1.6, (kk * 83 + t * 14) % 360, (kk * 83 + t * 14) % 360 + 320)
-        self.draw_dust(.6)
-        words = [("Play", 4), ("with", 5), ("intent.", 6)]
-        y0 = [400, 610, 820] if not self.V else [1320, 1520, 1720]
-        size = 230 if not self.V else 210
-        for (w, b), y in zip(words, y0):
-            sn = t - bt(b)
-            if sn < 0:
-                continue
-            wd = self.W(w, "serif", size, 400)
-            e = 1 + .02 * self.pulse("taiko", .15)
-            self.slam(wd, self.tx, y, sn, .3, 230, 160, self.talign, sx=e, sy=e)
-        self.mono("A  C H E S S  I N  Y O U R  B R O W S E R".replace("  ", " ") if False else "CHESS  IN  YOUR  BROWSER", self.tx, 920 if not self.V else 1760, 22, 140 * float(eo(prog(t, bt(6.4), bt(7.2)))), self.talign, tr=12)
-        self.fx["streak"] = .3 + .3 * k
-
-    MODES = [("Computer", "01  /  COMPUTER", "STOCKFISH 18  ·  RUNS ON YOUR DEVICE", "n"),
-             ("Play online", "02  /  ONLINE", "REAL OPPONENTS  ·  LICHESS", "globe"),
-             ("Puzzles", "03  /  PUZZLES", "RATED TACTICS  ·  DAILY CHALLENGE", "r")]
-
-    def s_modes(self):
-        t, cv = self.t, self.cv
-        b = t / B
-        idx = min(2, int((b - 8) // 2))
-        t0 = bt(8 + 2 * idx)
-        since = t - t0
-        name, label, sub, shape = self.MODES[idx]
-        ax, ay = self.art
-        k = self.hit()
-        self.board_hairlines(ax, ay, 118, 22 + 14 * k)
-        # light squares of the board, very faint
-        cell = 118
-        for i_ in range(8):
-            for j_ in range(8):
-                if (i_ + j_) % 2 == 0:
-                    x0, y0 = ax + (i_ - 4) * cell, ay + (j_ - 4) * cell
-                    cv.rect(x0 + 2, y0 + 2, x0 + cell - 1, y0 + cell - 1, 9 + 6 * k)
-        self.shock(ax, ay, since, 215, 2200, 2.4, .6)
-        self.draw_cloud(gain=1.15 + .3 * k, yaw=.2 * np.sin(t * 1.4) if shape != "globe" else t * .9, pitch=.0, scale=1.0 + .02 * k, cx=self.cx, cy=self.cy)
-        self.draw_dust(.5)
-        # the board's own language: legal-move dots and ringed targets around the piece
-        if shape == "n":
-            cs = 118
-            offs = [(1, -2), (2, -1), (2, 1), (1, 2), (-1, 2), (-2, 1), (-2, -1), (-1, -2)]
-            for j, (dx, dy) in enumerate(offs):
-                a = float(eo(prog(since, .14 + .05 * j, .30 + .05 * j)))
-                p = (ax + dx * cs, ay + dy * cs)
-                if j in (1, 5):
-                    cv.ring(p, 40, 230 * a, 2.0)
-                else:
-                    cv.disc(p, 12 * a, 230 * a)
-        elif shape == "r":
-            q = float(eo(prog(since, .2, .75)))
-            for rr, vv in ((120, 230), (170, 130), (220, 70)):
-                cv.ring((ax, ay), rr * (.6 + .4 * q), vv * q, 1.6)
-            if since > .5:
-                m = float(eo(prog(since, .5, .8)))
-                p0, p1, p2 = (ax + 150, ay - 190), (ax + 190, ay - 150), (ax + 270, ay - 250)
-                cv.poly([p0, p1] if m < .5 else [p0, p1, (lerp(p1[0], p2[0], (m - .5) * 2), lerp(p1[1], p2[1], (m - .5) * 2))], 255, 2.6)
-        else:
-            a = since * 2.4
-            for j in range(3):
-                cv.disc((ax + np.cos(a + j * 2.1) * 330, ay + np.sin(a + j * 2.1) * 330 * .4), 6, 255)
-        # copy
-        size = 215 if not self.V else 200
-        wd = self.fit(name, "serif", size, 980 if not self.V else 940, 400)
-        yb = 560 if not self.V else 1460
-        ex = float(ei(prog(since, B * 2 - .16, B * 2)))
-        self.slam(wd, self.tx, yb, since, .26, 200, 150, self.talign, alpha=1 - ex, extra_blur=ex * 90, dx=-ex * 160 if not self.V else 0)
-        self.mono(label, self.tx, yb - 250 if not self.V else yb - 230, 26, 200 * float(eo(prog(since, .1, .3))), self.talign, tr=14)
-        cv.line((self.tx if not self.V else self.cx - 220, yb + 40), ((self.tx if not self.V else self.cx - 220) + 440 * float(eio(prog(since, .1, .6))), yb + 40), 110, 1)
-        self.mono(sub, self.tx, yb + 92, 21, 175 * float(eo(prog(since, .3, .6))), self.talign, tr=9)
-        if since < .1:
-            self.fx["flash"] = max(self.fx["flash"], .3 * (1 - since / .1))
-            self.glitch(3, idx)
-        self.fx["streak"] = .3 + .3 * k
-
-    def glitch(self, n, seed=0):
-        r = np.random.default_rng(self.i * 31 + seed)
-        for _ in range(n):
-            self.fx["glitch"].append((int(r.integers(0, int(G.dh - 100))), int(r.integers(10, 80)), int(r.integers(-150, 150))))
-
-    def s_build(self):
-        t, cv = self.t, self.cv
-        b = t / B
-        since = t - bt(14)
-        k = self.hit()
-        ax, ay = self.art
-        sn = self.pulse("snare", .06)
-        # tunnel of rings rushing in, accelerating
-        sp = (since / (2 * B)) ** 2
-        for j in range(14):
-            ph = (j / 14 + sp * 3) % 1.0
-            cv.ring((self.cx, self.cy), 50 + 1500 * ph ** 2.2, 210 * ph ** .8, 1.2 + 3 * ph)
-        self.draw_cloud(gain=1.0 + .5 * sn, yaw=t * .8, pitch=.5, scale=1.0 + .1 * sp, cx=self.cx, cy=self.cy)
-        lines = [("NO ACCOUNT.", 14), ("YOUR MOVE.", 15)]
-        for txt, bb in lines:
-            sn_ = t - bt(bb)
-            if sn_ < 0:
-                continue
-            if bb == 14 and b >= 15:
-                continue
-            wd = self.fit(txt, "serif", 330 if not self.V else 250, 1560 if not self.V else 980, 400)
-            self.slam(wd, self.cx, self.cy + 90, sn_, .22, 200, 160, "center")
-        self.fx["invert"] = float(sn > .3) * min(1.0, since / B) * .16
-        self.fx["ca"] = 2 + 6 * (since / (2 * B)) ** 2
-        self.glitch(int(sn * 4))
-        if b >= 15.3:
-            q = prog(t, bt(15.3), bt(15.5))
-            self.fx["zoom"] *= 1 + .9 * float(ei(q))
-            self.fx["fade"] = 1 - float(ei(prog(t, bt(15.38), bt(15.5))))
-
-    def s_vacuum(self):
-        q = prog(self.t, bt(15.5), bt(16))
-        self.cv.disc((self.cx, self.cy), 2.5 + 3 * q, 255)
-        self.cv.line((self.cx - 700 * q, self.cy), (self.cx + 700 * q, self.cy), 120 * q, 1)
-        self.fx["bloom"] = .6
-
-    def s_finale(self):
-        t, cv = self.t, self.cv
-        since = t - bt(16)
-        ax, ay = self.art
-        k = self.hit()
-        self.fx["bars"] = (0.0 if self.V else .128 * (1 - float(eo5(prog(since, .05, .55)))))
-        self.shock(ax, ay, since, 240, 3000, 3.2, 1.0)
-        self.shock(ax, ay, since - .25, 160, 2200, 2.0, .8)
-        self.rays(ax, ay - 260, 70 + 80 * k, 70, 2.4, seed=5)
-        self.draw_cloud(gain=1.1, scale=1.0 + .02 * k, cx=self.cx, cy=self.cy)
-        self.draw_dust(.8)
-        rv = float(eo(prog(since, .3, 1.2)))
-        self.trident_vec(ax, ay + 30, 10.5, rv, 235 * rv)
-        if rv > .9:
-            cv.poly([(ax - 20, ay + 20), (ax, ay + 20)], 0, 1)
-        for kk in range(4):
-            a0 = (kk * 83 + t * 14) % 360
-            cv.ring((ax, ay), [300, 372, 452, 540][kk], (190 - 24 * kk) * float(eo(prog(since, .1 + .1 * kk, .6 + .1 * kk))), 2.0, a0, a0 + 326)
-        # title lockup
-        if not self.V:
-            x, al = 150, "left"
-            y1, y2, y3, y4 = 520, 520, 650, 740
-            tw1 = self.W("Woodland", "serif", 260, 400)
-            tw2 = self.W("Chess", "serif", 260, 400)
-            self.slam(tw1, x, 430, since, .4, 260, 200, al, sx=1 + .015 * k, sy=1 + .015 * k)
-            self.slam(tw2, x, 675, since - .08, .4, 260, 200, al, sx=1 + .015 * k, sy=1 + .015 * k)
-            ty, ly, cy2, uy = 745, 775, 815, 1005
-            tx = x
-        else:
-            x, al = self.cx, "center"
-            tw1 = self.W("Woodland Chess", "serif", 150, 400)
-            self.slam(tw1, x, 1330, since, .4, 200, 200, al)
-            ty, ly, cy2, uy = 1340, 1395, 1450, 1710
-            tx = x
-        a = float(eo(prog(since, .8, 1.3)))
-        cv.line(((tx if not self.V else x - 250), ly), ((tx if not self.V else x - 250) + 500 * float(eio(prog(since, .7, 1.4))), ly), 130 * a, 1)
-        self.mono("COMPUTER   ·   ONLINE   ·   PUZZLES", tx, ly + 55, 22, 180 * a, al, tr=11)
-        if self.V:
-            tg = self.W("Play with intent.", "serif", 64, 300)
-            draw_word(cv, tg, tx, 1545, al, alpha=float(eo(prog(since, 1.2, 1.8))))
-        cta = float(eo(prog(t, bt(18), bt(18.6))))
-        if cta > 0:
-            bw, bh = 330, 74
-            bx = tx if not self.V else x - bw / 2
-            by = 880 if not self.V else 1610
-            cv.poly([(bx, by), (bx + bw, by), (bx + bw, by + bh), (bx, by + bh)], 225 * cta, 1.6, True)
-            draw_word(cv, self.W("PLAY NOW", "sans", 30, 400, 10), bx + bw / 2, by + 48, "center", alpha=cta)
-            br = (since * .8) % 1
-            cv.poly([(bx - 22 * br, by - 22 * br), (bx + bw + 22 * br, by - 22 * br), (bx + bw + 22 * br, by + bh + 22 * br), (bx - 22 * br, by + bh + 22 * br)], 90 * cta * (1 - br), 1.0, True)
-            u_ = 235 * float(eo(prog(t, bt(18.4), bt(19))))
-            if not self.V:
-                self.mono("woodlandchess.github.io", bx + bw + 40, by + 46, 26, u_, "left", tr=3)
-            else:
-                self.mono("woodlandchess.github.io", x, by + bh + 70, 28, u_, "center", tr=3)
-        self.fx["fade"] = float(1 - eio(prog(t, 14.3, 15.0)))
-        self.fx["bloom"] = .6
-        self.fx["warm"] = .3 * rv
-
-    def render(self, i, post=True):
-        self.begin(i)
-        b = self.t / B
-        if b < 4:
-            self.s_void()
-        elif b < 8:
-            self.s_words()
-        elif b < 14:
-            self.s_modes()
-        elif b < 15.5:
-            self.s_build()
-        elif b < 16:
-            self.s_vacuum()
-        else:
-            self.s_finale()
-        return self.post.run(self.cv, self.fx) if post else None
-
+def encoder(path, crf):
+    cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-',
+           '-c:v', 'libx264', '-preset', 'slow', '-crf', str(crf), '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-g', '60',
+           '-maxrate', '2600k', '-bufsize', '5200k', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-an', path]
+    return subprocess.Popen(cmd, stdin=subprocess.PIPE)
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--save")
-    ap.add_argument("--width", type=int, default=1920)
-    ap.add_argument("--vertical", action="store_true")
-    ap.add_argument("--audio", default=None)
-    ap.add_argument("--sheet", help="comma separated seconds -> contact sheet png")
-    ap.add_argument("--out", default="sheet.png")
-    ap.add_argument("--crf", type=int, default=20)
-    a = ap.parse_args()
-    p = Promo(a.width if not a.vertical else min(a.width, 1080), a.vertical)
-    if a.sheet:
-        fr = sorted(set(int(round(float(x) * 30)) for x in a.sheet.split(",")))
-        got = {}
-        for i in range(max(fr) + 1):
-            if i in fr:
-                got[i] = p.render(i)
-            else:
-                p.render(i, post=False)
-        tw = 480 if not a.vertical else 270
-        th = 270 if not a.vertical else 480
-        ims = [cv2.resize(got[i], (tw, th)) for i in fr]
-        cols = 4 if not a.vertical else 6
-        rows = (len(ims) + cols - 1) // cols
-        sheet = np.zeros((rows * th, cols * tw, 3), np.uint8)
-        for k, im in enumerate(ims):
-            sheet[(k // cols) * th:(k // cols + 1) * th, (k % cols) * tw:(k % cols + 1) * tw] = im
-        cv2.imwrite(a.out, sheet[..., ::-1])
+    ap = argparse.ArgumentParser(); ap.add_argument('--save'); ap.add_argument('--stills'); ap.add_argument('--crf', type=int, default=23)
+    ap.add_argument('--out', default='stills'); ap.add_argument('--audio', default=os.path.join(HERE, 'score.wav')); ap.add_argument('--poster'); a = ap.parse_args()
+    sim = Sim()
+    if a.stills or a.poster:
+        want = sorted(set(int(round(float(x) * FPS)) for x in (a.stills or a.poster).split(',')))
+        os.makedirs(a.out, exist_ok=True)
+        for f in range(max(want) + 1):
+            im = render(sim, f, any(w - 8 <= f <= w for w in want))
+            if f in want: cv2.imwrite(os.path.join(a.out, 'f_%05.2f.png' % (f / FPS)), im[..., ::-1])
         return
-    wav = a.audio or str(HERE / "score.wav")
-    if not os.path.exists(wav):
-        sc.render_audio(wav)
-    out = c.FFOut(a.save, 30, a.crf, audio=wav)
-    t0 = time.time()
-    for i in range(450):
-        out.write(p.render(i))
-        if i % 90 == 0:
-            print(f"frame {i}/450  {time.time() - t0:.0f}s", flush=True)
-    out.close()
+    if not os.path.exists(a.audio): subprocess.check_call([sys.executable, os.path.join(HERE, 'wc_score.py')], cwd=HERE)
+    tmp = a.save + '.silent.mp4'; enc = encoder(tmp, a.crf); t0 = time.time()
+    for f in range(NF):
+        enc.stdin.write(render(sim, f).tobytes())
+        if f % 120 == 0: print('frame', f, '/', NF, '%.0fs' % (time.time() - t0), flush=True)
+    enc.stdin.close(); enc.wait()
+    subprocess.check_call(['ffmpeg', '-y', '-loglevel', 'error', '-i', tmp, '-i', a.audio, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-ar', '44100',
+                           '-shortest', '-movflags', '+faststart', a.save])
+    os.remove(tmp); print('done', time.time() - t0, a.save)
 
-
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()
