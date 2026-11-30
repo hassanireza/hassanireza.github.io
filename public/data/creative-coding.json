@@ -82,58 +82,101 @@
     {
       "id": "woodland-chess-promo",
       "title": "Woodland Chess: Play with Intent",
-      "desc": "A fifty six second hype trance cut for Woodland Chess. Dots form the trident, the engine rings and the style radar on the beat, and the type always has a space of its own.",
+      "desc": "A fifteen second trailer for Woodland Chess. A trident and a knight built from points, an orchestral score that hits on every frame it should.",
       "year": 2026,
       "poster": "assets/creative/woodland-chess-promo/poster.webp",
       "video": "assets/creative/woodland-chess-promo/woodland-chess-promo.mp4",
-      "width": 1280,
-      "height": 720,
+      "width": 1920,
+      "height": 1080,
       "cover": "wide",
       "tags": [
         "Python",
         "NumPy",
-        "Dot particles",
-        "Kinetic type",
+        "Point clouds",
+        "Cinematic",
         "Synthesis"
       ],
       "about": [
-        "The film opens mid-position with White to move and lets the viewer's own knowledge of the game do the talking. From there it sells what is new: playing Stockfish on your device, meeting real opponents through Lichess, analyzing your own games for your style, and studying in the Tactics, Strategy and Lore tabs.",
-        "Every visual is made of dots. Forty two hundred particles are pulled by springs from shape to shape: the trident mark, search depth rings, a ring of ten playing schools, a player network, a style radar and a rating ladder. Each kick pushes the whole cloud outward and the springs pull it home.",
-        "Colour and type follow Abyssal Liturgy on a flat Void ground: Bone and Fog type, oxidized and bright silver for the dots, Cormorant Garamond italic, Jost and JetBrains Mono. Type and shapes never share space. Headlines sit in a left column or a top band, shapes take the space beside or below, and a keep-out clears the dots before any letter. A script checks every word box against the safe area, every other word and every dot cloud. Bone reads at 15.5 to 1 and Fog at 7.8 to 1 against Void.",
-        "The score is synthesized in NumPy at 140 BPM in D minor: a four on the floor kick with sidechain pumping, a rolling bass, a supersaw lead, a plucked arpeggio through a ping pong delay, and snare rolls into a short silence before each drop."
+        "The brand's own geometry becomes the material: the trident mark and the cburnett pieces from the app are sampled into twenty thousand points, and exact critically damped springs pull the cloud from shape to shape on the beat.",
+        "The score is synthesized in NumPy at 90 BPM in D minor: braams, taiko, a 3+3+2 string ostinato, a formant choir, glass bells and a snare roll into one beat of silence. Twenty frames to the beat means every hit lands on a frame. A vertical cut ships with the code."
       ],
       "equations": [
         {
-          "label": "Beat length in frames",
-          "tex": "\\frac{60}{140}\\,\\mathrm{s} \\times 30\\,\\mathrm{fps} \\approx 12.86"
-        },
-        {
-          "label": "WCAG contrast ratio",
-          "tex": "\\frac{L_{1} + 0.05}{L_{2} + 0.05}"
+          "label": "Frames per beat",
+          "tex": "\\frac{60}{90}\\,\\mathrm{s} \\times 30\\,\\mathrm{fps} = 20"
         }
       ],
       "specs": [
         {
           "label": "Output",
-          "value": "1280 x 720, 30 fps, 55.7 s"
+          "value": "1920 x 1080, 30 fps, 15 s (9:16 option)"
         },
         {
           "label": "Tempo",
-          "value": "140 BPM, D minor"
-        },
-        {
-          "label": "Palette",
-          "value": "Void #08090b, Bone #e6e3da, Fog #9aa3a8"
+          "value": "90 BPM, D minor"
         },
         {
           "label": "Stack",
           "value": "NumPy, SciPy, OpenCV, Pillow, FFmpeg"
         }
       ],
-      "run": "python woodland_chess_promo.py --save woodland-chess-promo.mp4",
+      "run": "python woodland_chess_promo.py --save promo.mp4",
       "code": {
         "src": "assets/creative/woodland-chess-promo/woodland_chess_promo.py",
         "filename": "woodland_chess_promo.py",
+        "language": "python"
+      }
+    },
+    {
+      "id": "aurum-maze-promo",
+      "title": "Aurum Maze: Gold Rush",
+      "desc": "A forty six second hype trailer for Aurum Maze. The game's own maze, ghosts and fruit drawn in gold line, cut to a synthesized 150 BPM track with type that slams on the beat.",
+      "year": 2026,
+      "poster": "assets/creative/aurum-maze-promo/poster.webp",
+      "video": "assets/creative/aurum-maze-promo/aurum-maze-promo.mp4",
+      "width": 1280,
+      "height": 720,
+      "cover": "wide",
+      "tags": [
+        "Python",
+        "NumPy",
+        "Kinetic type",
+        "Game art",
+        "Synthesis"
+      ],
+      "about": [
+        "Everything on screen comes from the game: the 28 by 31 maze drawn with the renderer's gold line rules, the ghost and fruit vector art, the repo icons and the design tokens. The trailer opens on a coin in a corridor, draws the maze line by line, and ends in a chase.",
+        "The score is synthesized in NumPy at 150 BPM in F minor and writes a sync file with every kick, snare, hat, bass, lead and arpeggio onset plus per-frame energy. The picture reads from it. Background colour follows the chord, zoom and shake follow the kick, and Pac's mouth follows the bass.",
+        "The structure is a teaser, a snare roll that doubles four times into the power pellet, a first drop with the ghost AI, 256 rounds and the fruit, a kaleidoscope breakdown, and a second drop with one word per beat for the phone, swipe and privacy copy. A short silent hole sits before every drop."
+      ],
+      "equations": [
+        {
+          "label": "Frames per beat",
+          "tex": "\\frac{60}{150}\\,\\mathrm{s} \\times 30\\,\\mathrm{fps} = 12"
+        }
+      ],
+      "specs": [
+        {
+          "label": "Output",
+          "value": "1280 x 720, 30 fps, 46 s"
+        },
+        {
+          "label": "Tempo",
+          "value": "150 BPM, F minor"
+        },
+        {
+          "label": "Stack",
+          "value": "NumPy, SciPy, OpenCV, Pillow, FFmpeg"
+        },
+        {
+          "label": "Note",
+          "value": "Bright flashes at the drops"
+        }
+      ],
+      "run": "python make_music.py && python hype_film.py --save silent.mp4",
+      "code": {
+        "src": "assets/creative/aurum-maze-promo/hype_film.py",
+        "filename": "hype_film.py",
         "language": "python"
       }
     },
