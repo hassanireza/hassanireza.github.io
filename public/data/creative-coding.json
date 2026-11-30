@@ -71,50 +71,66 @@
         "Directed after the Noctiluca trailer: psytrance at 150 BPM, twelve frames per beat, one clock for picture and sound. The score carries the pitch of every note, so the typography is played rather than animated.",
         "Bells climb a staircase and each letter of \"What is a game?\" rises to its pitch. Psy bass swells the weight of the title. Arp pitch class excites rings of type. The anthem lead plays OUTSMART, OUTPLAY and OUTTHINK like a piano, low notes left and high notes right. Thirty six theories slam in on four mechanics.",
         "Same brand system as the site: the Abyssal Liturgy ramp, Cormorant Garamond, Jost and JetBrains Mono, champagne only on glints and the mark. The psychedelia is geometry: mirror folds, video feedback, moire and a Lissajous rose that retunes to each lead note."
-      ]
+      ],
+      "run": "python theory_gambit_psy.py --save theory-gambit-promo.mp4",
+      "code": {
+        "src": "assets/creative/theory-gambit-promo/tgp_scenes.py",
+        "filename": "tgp_scenes.py",
+        "language": "python"
+      }
     },
     {
       "id": "woodland-chess-promo",
       "title": "Woodland Chess: Play with Intent",
-      "desc": "A fifteen second trailer for Woodland Chess. A trident and a knight built from points, an orchestral score that hits on every frame it should.",
+      "desc": "A fifty six second hype trance cut for Woodland Chess. Dots form the trident, the engine rings and the style radar on the beat, and the type always has a space of its own.",
       "year": 2026,
       "poster": "assets/creative/woodland-chess-promo/poster.webp",
       "video": "assets/creative/woodland-chess-promo/woodland-chess-promo.mp4",
-      "width": 1920,
-      "height": 1080,
+      "width": 1280,
+      "height": 720,
       "cover": "wide",
       "tags": [
         "Python",
         "NumPy",
-        "Point clouds",
-        "Cinematic",
+        "Dot particles",
+        "Kinetic type",
         "Synthesis"
       ],
       "about": [
-        "The brand's own geometry becomes the material: the trident mark and the cburnett pieces from the app are sampled into twenty thousand points, and exact critically damped springs pull the cloud from shape to shape on the beat.",
-        "The score is synthesized in NumPy at 90 BPM in D minor: braams, taiko, a 3+3+2 string ostinato, a formant choir, glass bells and a snare roll into one beat of silence. Twenty frames to the beat means every hit lands on a frame. A vertical cut ships with the code."
+        "The film opens mid-position with White to move and lets the viewer's own knowledge of the game do the talking. From there it sells what is new: playing Stockfish on your device, meeting real opponents through Lichess, analyzing your own games for your style, and studying in the Tactics, Strategy and Lore tabs.",
+        "Every visual is made of dots. Forty two hundred particles are pulled by springs from shape to shape: the trident mark, search depth rings, a ring of ten playing schools, a player network, a style radar and a rating ladder. Each kick pushes the whole cloud outward and the springs pull it home.",
+        "Colour and type follow Abyssal Liturgy on a flat Void ground: Bone and Fog type, oxidized and bright silver for the dots, Cormorant Garamond italic, Jost and JetBrains Mono. Type and shapes never share space. Headlines sit in a left column or a top band, shapes take the space beside or below, and a keep-out clears the dots before any letter. A script checks every word box against the safe area, every other word and every dot cloud. Bone reads at 15.5 to 1 and Fog at 7.8 to 1 against Void.",
+        "The score is synthesized in NumPy at 140 BPM in D minor: a four on the floor kick with sidechain pumping, a rolling bass, a supersaw lead, a plucked arpeggio through a ping pong delay, and snare rolls into a short silence before each drop."
       ],
       "equations": [
         {
-          "label": "Frames per beat",
-          "tex": "\\frac{60}{90}\\,\\mathrm{s} \\times 30\\,\\mathrm{fps} = 20"
+          "label": "Beat length in frames",
+          "tex": "\\frac{60}{140}\\,\\mathrm{s} \\times 30\\,\\mathrm{fps} \\approx 12.86"
+        },
+        {
+          "label": "WCAG contrast ratio",
+          "tex": "\\frac{L_{1} + 0.05}{L_{2} + 0.05}"
         }
       ],
       "specs": [
         {
           "label": "Output",
-          "value": "1920 x 1080, 30 fps, 15 s (9:16 option)"
+          "value": "1280 x 720, 30 fps, 55.7 s"
         },
         {
           "label": "Tempo",
-          "value": "90 BPM, D minor"
+          "value": "140 BPM, D minor"
+        },
+        {
+          "label": "Palette",
+          "value": "Void #08090b, Bone #e6e3da, Fog #9aa3a8"
         },
         {
           "label": "Stack",
           "value": "NumPy, SciPy, OpenCV, Pillow, FFmpeg"
         }
       ],
-      "run": "python woodland_chess_promo.py --save promo.mp4",
+      "run": "python woodland_chess_promo.py --save woodland-chess-promo.mp4",
       "code": {
         "src": "assets/creative/woodland-chess-promo/woodland_chess_promo.py",
         "filename": "woodland_chess_promo.py",
