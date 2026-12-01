@@ -268,6 +268,7 @@
 .dial-center {
   position: absolute;
   inset: 0;
+  z-index: 2;
   display: grid;
   place-items: center;
   pointer-events: none;
@@ -491,4 +492,13 @@
 .dial-trigger-stack:has(.dial-trigger-hit:hover) .dial-trigger {
   border-color: rgba(227, 204, 141, 0.7);
   box-shadow: 0 0 28px rgba(194, 160, 82, 0.25), 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+/* On iPhone 26.5+ the drag switch covers the dial and takes every touch, so the wedges step aside. */
+.dial-taps--off .dial-tap {
+  pointer-events: none;
+}
+
+.dial-stage {
+  isolation: isolate;
 }
