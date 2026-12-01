@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { haptics } from "../../lib/haptics";
+import { playDialSound, unlockDialSound } from "../../lib/dialSound";
 import "./AstrolabeMenu.css";
 
 export interface DialItem {
@@ -17,6 +18,8 @@ interface Props {
 
 /* Geometry in a 400 x 400 viewBox, centred on (200, 200). */
 const C = 200;
+/** Degrees per second at which the dial counts as "fast" (clicks tighten and lighten up to here). */
+const FAST_DEG_PER_S = 540;
 const R_STARS = 150;
 const R_TEXT = 166;
 const STAR = "M200 36 C201.2 44 203 47.2 214 50 C203 52.8 201.2 56 200 64 C198.8 56 197 52.8 186 50 C197 47.2 198.8 44 200 36Z";
@@ -89,6 +92,7 @@ export default function AstrolabeMenu({ items }: Props) {
   const m = useRef({ rot: 0, target: 0, vel: 0, raf: 0, last: 0, dragging: false, quiet: false });
   const tapRingRef = useRef<HTMLDivElement>(null);
   const lastLine = useRef(0);
+  const motion = useRef({ rot: 0, t: 0, speed: 0 }); // measured angular speed, deg/s
   const lastFelt = useRef({ line: Number.NaN, at: 0 });
   const drag = useRef({ id: -1, lastAngle: 0, lastT: 0, vel: 0, dist: 0, x: 0, y: 0 });
 
@@ -129,7 +133,7 @@ export default function AstrolabeMenu({ items }: Props) {
 
   /** Plays the strongest line that passed the notch since the last frame. Silent while the dial winds open. */
   const feel = useCallback(
-    (from: number, to: number) => {
+    (from: number, to: number, speed: number) => {
       const lo = Math.min(from, to) + 1;
       const hi = Math.max(from, to);
       let kind: "tick" | "mark" | "detent" = "tick";
@@ -151,7 +155,9 @@ export default function AstrolabeMenu({ items }: Props) {
       const f = lastFelt.current;
       if (f.line === line && now - f.at < 380) return;
       lastFelt.current = { line, at: now };
-      haptics.tick(kind);
+      haptics.tick(kind, speed);
+      // Where the browser cannot vibrate for a drag (iPhone on iOS 26.5+, desktop), the lock is heard instead.
+      if (!haptics.scripted) playDialSound(kind, speed);
     },
     [],
   );
@@ -162,9 +168,15 @@ export default function AstrolabeMenu({ items }: Props) {
     reteRef.current?.setAttribute("transform", deg);
     if (tapRingRef.current) tapRingRef.current.style.transform = `rotate(${s.rot.toFixed(3)}deg)`;
     // Which tick line is under the notch now; every line crossed is a haptic opportunity.
+    const nowMs = performance.now();
+    const mo = motion.current;
+    const dtMs = Math.max(1, nowMs - mo.t);
+    mo.speed = mo.speed * 0.55 + ((Math.abs(s.rot - mo.rot) / dtMs) * 1000) * 0.45;
+    mo.rot = s.rot;
+    mo.t = nowMs;
     const line = Math.floor((-s.rot / step) * TICKS_PER_STEP + 1e-9);
     if (line !== lastLine.current) {
-      if (!s.quiet) feel(lastLine.current, line);
+      if (!s.quiet) feel(lastLine.current, line, Math.min(1, mo.speed / FAST_DEG_PER_S));
       lastLine.current = line;
     }
     const idx = ((Math.round(-s.rot / step) % n) + n) % n;
@@ -238,6 +250,7 @@ export default function AstrolabeMenu({ items }: Props) {
 
   const toggle = () => {
     haptics.tick("tap");
+    unlockDialSound(); // audio may only start inside a real tap on iOS
     if (open) {
       close();
       return;
