@@ -21,11 +21,13 @@
 
 export type HapticKind = "tick" | "mark" | "detent" | "tap";
 
-// Short pulses: Android motors ignore very short ones, so these are the shortest that still read as crisp.
-const ANDROID: Record<HapticKind, number> = { tick: 6, mark: 11, detent: 20, tap: 12 };
+// Pulse lengths in ms as [slow, fast]. Slow turning gets deliberate clicks; fast turning gets
+// shorter, lighter ones that the motor can still separate. Detents (the lock seating) never shorten.
+const ANDROID: Record<HapticKind, [number, number]> = { tick: [9, 4], mark: [14, 7], detent: [22, 22], tap: [12, 12] };
 
-// Pulses closer together than this blur into one buzz on a phone motor.
-const MIN_GAP_MS = 34;
+// Pulses closer together than this blur into one buzz on a phone motor. Shrinks with speed.
+const GAP_SLOW_MS = 38;
+const GAP_FAST_MS = 22;
 
 const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
 const isIOS =
@@ -72,10 +74,12 @@ export const haptics = {
     return isIOS && !scriptedSwitchWorks;
   },
 
-  tick(kind: HapticKind = "tick"): void {
+  /** speed: 0 (slow) to 1 (fast), the dial's angular speed, so clicks tighten as it spins up. */
+  tick(kind: HapticKind = "tick", speed = 0): void {
     const now = performance.now();
+    const k = Math.min(1, Math.max(0, speed));
     // Detents and taps always win; the lighter ticks yield to whatever just played.
-    if ((kind === "tick" || kind === "mark") && now - last < MIN_GAP_MS) return;
+    if ((kind === "tick" || kind === "mark") && now - last < GAP_SLOW_MS + (GAP_FAST_MS - GAP_SLOW_MS) * k) return;
     last = now;
     try {
       if (scriptedSwitchWorks) {
@@ -83,7 +87,8 @@ export const haptics = {
       } else if (!isIOS && typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
         // Chrome refuses (and logs a warning) until the page has had a tap.
         if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
-        navigator.vibrate(ANDROID[kind]);
+        const [slow, fast] = ANDROID[kind];
+        navigator.vibrate(Math.round(slow + (fast - slow) * k));
       }
     } catch {
       /* feedback is never worth an exception */
