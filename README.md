@@ -58,9 +58,15 @@ Every surface across every route draws from a single named system: **Abyssal Lit
 | Deep Charcoal | `#12161a` | Tertiary depth, nested surfaces |
 | Bone | `#e6e3da` | Primary text, the only true highlight |
 | Fog | `#9aa3a8` | Secondary text, supporting copy |
-| Ash | `#565f64` | Tertiary text, labels, timestamps |
+| Ash | `#7f8589` | Tertiary text, labels, timestamps (lifted from `#565f64` for WCAG AA) |
 | Oxidized Silver | `#7c8891` | Accent, hover and active states |
 | Bright Silver | `#c9cfd2` | Accent peak, rare emphasis only |
+| Gilt Deep | `#7e5d24` | Gold hairlines and engraved ticks; graphics only, never text |
+| Gilt | `#c2a052` | The gold body: home particles, dial rings and stars |
+| Gilt Light | `#e3cc8d` | Lit gold: active star, the sheen across the name |
+| Gilt Peak | `#eee3c2` | Glints only; same lightness as Bone |
+
+**Gilt** is the one warm light in the system, reserved for the home page's R · H mark and its astrolabe menu. It is the cool silvers' near-complement (hue 78 to 92 against roughly 230 to 240) and shares Bone's hue family, and each step sits on the same OKLCH lightness as a neutral: Deep on Ash, Gilt on Fog, Light on Bright Silver, Peak on Bone. In greyscale it reads as the silver ramp, and it never outshines Bone. Chroma stays low (at most about 0.1) so it stays gold without becoming a saturated colour. Gilt is only ever light (particles, hairlines, a passing sheen), never a flat fill or body text.
 
 Type follows the same restraint: **Cormorant Garamond**, italic, for display; **Jost** for body copy; **JetBrains Mono** for annotation, labels, and anything read as a field note rather than prose. Every route carries its own tab icon, drawn from the same mark system, so the browser tab itself reflects the mood of the page you're on.
 
