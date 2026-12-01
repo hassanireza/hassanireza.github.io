@@ -9,7 +9,7 @@ body.home-fullscreen #root {
 
 .ui {
   --bone: #e6e3da;
-  --gold-lit: #f6dc96;
+  --gold-lit: var(--gilt-light);
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -24,7 +24,7 @@ body.home-fullscreen #root {
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(ellipse 70% 38% at 50% 34%, rgba(217, 173, 79, 0.07), transparent 70%),
+    radial-gradient(ellipse 70% 38% at 50% 34%, rgba(194, 160, 82, 0.07), transparent 70%),
     linear-gradient(to top, rgba(8, 9, 11, 0.75), transparent 38%);
   pointer-events: none;
 }

@@ -97,13 +97,14 @@ const smoothstep = (e0: number, e1: number, x: number) => {
 const ease = (dt: number, tau: number) => 1 - Math.exp(-dt / tau);
 
 type RGB = [number, number, number];
+// The Gilt ramp from the brand system (tokens.css): shadow is sprite-only, the rest are
+// --gilt-deep, --gilt, --gilt-light and --gilt-peak (peak matches Bone's lightness).
 const GOLD_STOPS: RGB[] = [
-  [38, 24, 6], // deep bronze shadow
-  [88, 58, 14],
-  [152, 106, 28],
-  [214, 162, 54],
-  [246, 210, 122],
-  [255, 247, 216], // champagne highlight
+  [63, 40, 10], // shadow (sprite only)
+  [126, 93, 36], // gilt-deep  #7e5d24
+  [194, 160, 82], // gilt       #c2a052
+  [227, 204, 141], // gilt-light #e3cc8d
+  [238, 227, 194], // gilt-peak  #eee3c2
 ];
 
 function goldAt(t: number): RGB {
@@ -246,7 +247,7 @@ export class ParticleField {
     if (!g) return c;
     const mid = px / 2;
     const base = goldAt(level / (LEVELS - 1));
-    const hi = mix(base, [255, 250, 226], 0.58);
+    const hi = mix(base, [238, 227, 194], 0.55);
     const rim = mix(base, [26, 16, 4], 0.5);
     const grad = g.createRadialGradient(mid - r * 0.32, mid - r * 0.36, 0, mid, mid, r);
     grad.addColorStop(0, css(hi));
@@ -269,8 +270,8 @@ export class ParticleField {
     if (!g) return c;
     const mid = px / 2;
     const glow = g.createRadialGradient(mid, mid, 0, mid, mid, mid * 0.5);
-    glow.addColorStop(0, "rgba(255,232,160,0.55)");
-    glow.addColorStop(1, "rgba(255,232,160,0)");
+    glow.addColorStop(0, "rgba(227,204,141,0.5)");
+    glow.addColorStop(1, "rgba(227,204,141,0)");
     g.fillStyle = glow;
     g.fillRect(0, 0, px, px);
 
@@ -280,9 +281,9 @@ export class ParticleField {
       const grad = horizontal
         ? g.createLinearGradient(mid - half, 0, mid + half, 0)
         : g.createLinearGradient(0, mid - half, 0, mid + half);
-      grad.addColorStop(0, "rgba(255,240,190,0)");
-      grad.addColorStop(0.5, `rgba(255,244,205,${alpha})`);
-      grad.addColorStop(1, "rgba(255,240,190,0)");
+      grad.addColorStop(0, "rgba(227,204,141,0)");
+      grad.addColorStop(0.5, `rgba(238,227,194,${alpha})`);
+      grad.addColorStop(1, "rgba(227,204,141,0)");
       g.fillStyle = grad;
       if (horizontal) g.fillRect(mid - half, Math.round(mid - line / 2), half * 2, line);
       else g.fillRect(Math.round(mid - line / 2), mid - half, line, half * 2);

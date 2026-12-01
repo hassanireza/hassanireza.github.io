@@ -1,9 +1,9 @@
 /* Gold, scoped to the menu so the rest of the site keeps its Abyssal Liturgy palette. */
 .astro {
-  --g1: #8a6420;
-  --g2: #d9ad4f;
-  --g3: #f6dc96;
-  --g4: #fff3cf;
+  --g1: var(--gilt-deep);
+  --g2: var(--gilt);
+  --g3: var(--gilt-light);
+  --g4: var(--gilt-peak);
 }
 
 /* ------------------------------------------------------------------ */
@@ -29,16 +29,16 @@
   height: 58px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(217, 173, 79, 0.38);
+  border: 1px solid rgba(194, 160, 82, 0.38);
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, rgba(246, 220, 150, 0.1), rgba(8, 9, 11, 0.7) 70%);
+  background: radial-gradient(circle at 35% 30%, rgba(227, 204, 141, 0.1), rgba(8, 9, 11, 0.7) 70%);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   color: var(--g3);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: transform 0.35s var(--ease-liturgy, ease-out), border-color 0.35s ease, box-shadow 0.5s ease;
-  box-shadow: 0 0 0 0 rgba(246, 220, 150, 0), 0 10px 30px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 0 0 rgba(227, 204, 141, 0), 0 10px 30px rgba(0, 0, 0, 0.5);
 }
 
 .dial-trigger svg {
@@ -48,8 +48,8 @@
 }
 
 .dial-trigger:hover {
-  border-color: rgba(246, 220, 150, 0.7);
-  box-shadow: 0 0 28px rgba(217, 173, 79, 0.25), 0 10px 30px rgba(0, 0, 0, 0.5);
+  border-color: rgba(227, 204, 141, 0.7);
+  box-shadow: 0 0 28px rgba(194, 160, 82, 0.25), 0 10px 30px rgba(0, 0, 0, 0.5);
 }
 
 .dial-trigger:active {
@@ -63,7 +63,7 @@
 
 .dt-ring {
   fill: none;
-  stroke: rgba(217, 173, 79, 0.45);
+  stroke: rgba(194, 160, 82, 0.45);
   stroke-width: 0.7;
 }
 
@@ -132,7 +132,7 @@
   place-items: center;
   padding-bottom: 6.5rem;
   background:
-    radial-gradient(ellipse 70% 50% at 50% 42%, rgba(217, 173, 79, 0.09), transparent 70%),
+    radial-gradient(ellipse 70% 50% at 50% 42%, rgba(194, 160, 82, 0.09), transparent 70%),
     rgba(6, 7, 9, 0.9);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
@@ -210,29 +210,29 @@
 
 .dial-ticks {
   fill: none;
-  stroke: rgba(217, 173, 79, 0.55);
+  stroke: rgba(194, 160, 82, 0.55);
   stroke-width: 0.8;
 }
 
 .dial-notch {
   fill: var(--g3);
-  filter: drop-shadow(0 0 5px rgba(246, 220, 150, 0.8));
+  filter: drop-shadow(0 0 5px rgba(227, 204, 141, 0.8));
 }
 
 .dial-notch-line {
-  stroke: rgba(246, 220, 150, 0.6);
+  stroke: rgba(227, 204, 141, 0.6);
   stroke-width: 0.8;
 }
 
 .dial-constellation {
-  fill: rgba(217, 173, 79, 0.03);
-  stroke: rgba(217, 173, 79, 0.28);
+  fill: rgba(194, 160, 82, 0.03);
+  stroke: rgba(194, 160, 82, 0.28);
   stroke-width: 0.6;
   stroke-linejoin: round;
 }
 
 .dial-lesser {
-  fill: rgba(217, 173, 79, 0.5);
+  fill: rgba(194, 160, 82, 0.5);
 }
 
 .dial-name {
@@ -241,7 +241,7 @@
   font-weight: 500;
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  fill: rgba(217, 173, 79, 0.5);
+  fill: rgba(194, 160, 82, 0.5);
   transition: fill 0.4s ease;
 }
 
@@ -261,7 +261,7 @@
   fill: var(--g4);
   opacity: 1;
   transform: scale(1.7);
-  filter: drop-shadow(0 0 7px rgba(246, 220, 150, 0.9));
+  filter: drop-shadow(0 0 7px rgba(227, 204, 141, 0.9));
 }
 
 /* Centre readout: the selected name, large, and the line that says where it leads. */
@@ -290,7 +290,7 @@
   font-size: clamp(1.55rem, 7.2vw, 2.3rem);
   line-height: 1.05;
   color: var(--g4);
-  text-shadow: 0 0 24px rgba(217, 173, 79, 0.35);
+  text-shadow: 0 0 24px rgba(194, 160, 82, 0.35);
   padding: 0.4rem 0.2rem;
   -webkit-tap-highlight-color: transparent;
 }
