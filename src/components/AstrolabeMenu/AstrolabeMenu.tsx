@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { haptics } from "../../lib/haptics";
 import "./AstrolabeMenu.css";
 
 export interface DialItem {
@@ -19,6 +20,38 @@ const C = 200;
 const R_STARS = 150;
 const R_TEXT = 166;
 const STAR = "M200 36 C201.2 44 203 47.2 214 50 C203 52.8 201.2 56 200 64 C198.8 56 197 52.8 186 50 C197 47.2 198.8 44 200 36Z";
+
+/** Tick lines per star-to-star segment. A star sits on every 12th line, so detents line up exactly. */
+const TICKS_PER_STEP = 12;
+
+/**
+ * The iPhone haptic. iOS 26.5+ only plays the system tick when the user's own tap lands on a
+ * label for a native switch, so this transparent label sits over whatever should tick when
+ * tapped. The real tap becomes a trusted click, the label forwards it to the hidden switch, and
+ * the click on the switch is stopped so the handler runs once. Harmless on other platforms.
+ */
+function TapSwitch({
+  className,
+  style,
+  onTap,
+}: {
+  className: string;
+  style?: React.CSSProperties;
+  onTap: () => void;
+}) {
+  return (
+    <label className={className} style={style} aria-hidden="true" onClick={onTap}>
+      <input type="checkbox" {...{ switch: "" }} tabIndex={-1} className="dial-switch" onClick={(e) => e.stopPropagation()} />
+    </label>
+  );
+}
+
+/** Hit area of one star: a wedge of the ring, so a tap anywhere near a star picks it. */
+const wedge = (stepDeg: number) => {
+  const half = Math.tan(rad(stepDeg / 2));
+  const inner = 15 * half; // percent of the dial's width, at 30% of the radius
+  return `polygon(${(50 - inner).toFixed(2)}% 35%, ${(50 - 50 * half).toFixed(2)}% 0%, ${(50 + 50 * half).toFixed(2)}% 0%, ${(50 + inner).toFixed(2)}% 35%)`;
+};
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
 const pt = (angleFromTop: number, r: number) => ({
@@ -53,24 +86,29 @@ export default function AstrolabeMenu({ items }: Props) {
   const listRef = useRef<HTMLUListElement>(null);
   const activeRef = useRef(0);
   const wheelLock = useRef(0);
-  const m = useRef({ rot: 0, target: 0, vel: 0, raf: 0, last: 0, dragging: false });
+  const m = useRef({ rot: 0, target: 0, vel: 0, raf: 0, last: 0, dragging: false, quiet: false });
+  const tapRingRef = useRef<HTMLDivElement>(null);
+  const lastLine = useRef(0);
+  const lastFelt = useRef({ line: Number.NaN, at: 0 });
   const drag = useRef({ id: -1, lastAngle: 0, lastT: 0, vel: 0, dist: 0, x: 0, y: 0 });
 
   /* ---------------------------------------------------------------- */
   /* Static artwork                                                    */
   /* ---------------------------------------------------------------- */
 
+  // One tick line every step/12 degrees: long on each star, medium halfway between, short between.
   const ticks = useMemo(() => {
     let d = "";
-    for (let k = 0; k < 120; k++) {
-      const a = k * 3;
-      const long = k % 5 === 0;
-      const p1 = pt(a, long ? 177 : 184);
+    const total = n * TICKS_PER_STEP;
+    for (let k = 0; k < total; k++) {
+      const a = (k * step) / TICKS_PER_STEP;
+      const inner = k % TICKS_PER_STEP === 0 ? 172 : k % (TICKS_PER_STEP / 2) === 0 ? 178 : 184;
+      const p1 = pt(a, inner);
       const p2 = pt(a, 192);
       d += `M${f2(p1.x)} ${f2(p1.y)}L${f2(p2.x)} ${f2(p2.y)}`;
     }
     return d;
-  }, []);
+  }, [n, step]);
 
   const constellation = useMemo(
     () =>
@@ -89,15 +127,52 @@ export default function AstrolabeMenu({ items }: Props) {
   /* Motion                                                            */
   /* ---------------------------------------------------------------- */
 
+  /** Plays the strongest line that passed the notch since the last frame. Silent while the dial winds open. */
+  const feel = useCallback(
+    (from: number, to: number) => {
+      const lo = Math.min(from, to) + 1;
+      const hi = Math.max(from, to);
+      let kind: "tick" | "mark" | "detent" = "tick";
+      let line = hi;
+      for (let b = hi; b >= lo && b > hi - TICKS_PER_STEP * 2; b--) {
+        const r = ((b % TICKS_PER_STEP) + TICKS_PER_STEP) % TICKS_PER_STEP;
+        if (r === 0) {
+          kind = "detent";
+          line = b;
+          break;
+        }
+        if (r === TICKS_PER_STEP / 2 && kind === "tick") {
+          kind = "mark";
+          line = b;
+        }
+      }
+      // A spring that overshoots a line and rebounds must click it once, not three times.
+      const now = performance.now();
+      const f = lastFelt.current;
+      if (f.line === line && now - f.at < 380) return;
+      lastFelt.current = { line, at: now };
+      haptics.tick(kind);
+    },
+    [],
+  );
+
   const paint = useCallback(() => {
     const s = m.current;
-    reteRef.current?.setAttribute("transform", `rotate(${s.rot.toFixed(3)} ${C} ${C})`);
+    const deg = `rotate(${s.rot.toFixed(3)} ${C} ${C})`;
+    reteRef.current?.setAttribute("transform", deg);
+    if (tapRingRef.current) tapRingRef.current.style.transform = `rotate(${s.rot.toFixed(3)}deg)`;
+    // Which tick line is under the notch now; every line crossed is a haptic opportunity.
+    const line = Math.floor((-s.rot / step) * TICKS_PER_STEP + 1e-9);
+    if (line !== lastLine.current) {
+      if (!s.quiet) feel(lastLine.current, line);
+      lastLine.current = line;
+    }
     const idx = ((Math.round(-s.rot / step) % n) + n) % n;
     if (idx !== activeRef.current) {
       activeRef.current = idx;
       setActive(idx);
     }
-  }, [n, step]);
+  }, [n, step, feel]);
 
   const run = useCallback(() => {
     const s = m.current;
@@ -118,6 +193,7 @@ export default function AstrolabeMenu({ items }: Props) {
           s.rot = s.target;
           s.vel = 0;
           s.raf = 0;
+          s.quiet = false;
           paint();
           return;
         }
@@ -144,6 +220,7 @@ export default function AstrolabeMenu({ items }: Props) {
       const s = m.current;
       const cur = Math.round(-s.target / step);
       s.target = -(cur + dir) * step;
+      s.quiet = false;
       setTurned(true);
       run();
     },
@@ -160,6 +237,7 @@ export default function AstrolabeMenu({ items }: Props) {
   }, []);
 
   const toggle = () => {
+    haptics.tick("tap");
     if (open) {
       close();
       return;
@@ -168,6 +246,7 @@ export default function AstrolabeMenu({ items }: Props) {
     const s = m.current;
     s.rot = s.target + 150;
     s.vel = 0;
+    s.quiet = true; // the wind-in is theatre, not something the thumb did
     setOpen(true);
     run();
   };
@@ -217,9 +296,9 @@ export default function AstrolabeMenu({ items }: Props) {
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
     const s = m.current;
     s.dragging = true;
+    s.quiet = false;
     s.vel = 0;
     const d = drag.current;
     d.id = e.pointerId;
@@ -236,6 +315,13 @@ export default function AstrolabeMenu({ items }: Props) {
     const d = drag.current;
     if (d.id !== e.pointerId) return;
     const s = m.current;
+    d.dist += Math.hypot(e.clientX - d.x, e.clientY - d.y);
+    d.x = e.clientX;
+    d.y = e.clientY;
+    // A still finger is a tap, and a tap must reach the haptic label under it. So the stage
+    // only captures the pointer once the finger has really started to drag.
+    if (d.dist < 6) return;
+    if (!e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.setPointerCapture(e.pointerId);
     const a = angleOf(e.clientX, e.clientY);
     const delta = wrap180(a - d.lastAngle);
     const now = performance.now();
@@ -243,9 +329,6 @@ export default function AstrolabeMenu({ items }: Props) {
     d.vel = d.vel * 0.7 + (delta / dt) * 0.3;
     d.lastAngle = a;
     d.lastT = now;
-    d.dist += Math.hypot(e.clientX - d.x, e.clientY - d.y);
-    d.x = e.clientX;
-    d.y = e.clientY;
     s.rot += delta;
     s.target = s.rot;
   };
@@ -256,35 +339,33 @@ export default function AstrolabeMenu({ items }: Props) {
     d.id = -1;
     const s = m.current;
     s.dragging = false;
-
-    if (d.dist < 8) {
-      // A tap: pick the star nearest the finger. Tapping the selected one enters it.
-      const tapAngle = angleOf(e.clientX, e.clientY) + 90;
-      let best = 0;
-      let bestDiff = Infinity;
-      for (let i = 0; i < n; i++) {
-        const diff = Math.abs(wrap180(tapAngle - (i * step + s.rot)));
-        if (diff < bestDiff) {
-          bestDiff = diff;
-          best = i;
-        }
-      }
-      s.target = s.rot;
-      if (best === activeRef.current && bestDiff < step / 2) {
-        const item = items[best];
-        if (item) go(item);
-        return;
-      }
-      setTurned(true);
-      snapTo(best);
-      return;
-    }
-
-    // A flick keeps spinning a little, then lands on the nearest star.
+    // Release: a flick keeps spinning a little, then lands on the nearest star.
     const projected = s.rot + Math.max(-600, Math.min(600, d.vel)) * 0.16;
     s.target = -Math.round(-projected / step) * step;
-    setTurned(true);
+    if (d.dist >= 6) setTurned(true);
     run();
+  };
+
+  /** A real tap on a star's wedge: select it, or enter it if it is already selected. */
+  const onTapStar = (i: number) => {
+    if (drag.current.dist >= 6) return; // the end of a drag, not a tap
+    haptics.tick("tap");
+    if (i === activeRef.current) {
+      const item = items[i];
+      if (item) go(item);
+      return;
+    }
+    setTurned(true);
+    m.current.quiet = false;
+    snapTo(i);
+  };
+
+  /** Keyboard focus moving to another link turns the dial there. Focus on the star already chosen changes nothing. */
+  const onLinkFocus = (i: number) => {
+    const s = m.current;
+    if (i === ((Math.round(-s.target / step) % n) + n) % n) return;
+    s.quiet = false;
+    snapTo(i);
   };
 
   const onWheel = (e: React.WheelEvent) => {
@@ -361,7 +442,6 @@ export default function AstrolabeMenu({ items }: Props) {
 
               {/* The fixed limb: outer ring and degree scale */}
               <circle className="dial-ring dial-ring-limb" cx={C} cy={C} r="196" />
-              <path className="dial-ticks" d={ticks} />
               <circle className="dial-ring dial-ring-inner" cx={C} cy={C} r="104" />
 
               {/* The notch the selected star settles under */}
@@ -370,6 +450,7 @@ export default function AstrolabeMenu({ items }: Props) {
 
               {/* The turning ring (the rete) */}
               <g ref={reteRef}>
+                <path className="dial-ticks" d={ticks} />
                 <circle className="dial-ring dial-ring-stars" cx={C} cy={C} r={R_STARS} />
                 <polygon className="dial-constellation" points={constellation} />
                 {lesser.map((p, i) => (
@@ -390,19 +471,32 @@ export default function AstrolabeMenu({ items }: Props) {
               </g>
             </svg>
 
+            <div ref={tapRingRef} className="dial-taps">
+              {items.map((item, i) => (
+                <TapSwitch
+                  key={item.label}
+                  className="dial-tap"
+                  style={{ transform: `rotate(${i * step}deg)`, clipPath: wedge(step) }}
+                  onTap={() => onTapStar(i)}
+                />
+              ))}
+            </div>
+
             <div className="dial-center">
               <div key={active} className="dial-readout">
-                {current.external ? (
-                  <a href={current.to} className="dial-label" tabIndex={-1} aria-hidden="true" {...linkProps(current)}>
+                <span className="dial-label-wrap">
+                  <span className="dial-label" aria-hidden="true">
                     {current.label}
                     {arrow}
-                  </a>
-                ) : (
-                  <Link to={current.to} className="dial-label" tabIndex={-1} aria-hidden="true" {...linkProps(current)}>
-                    {current.label}
-                    {arrow}
-                  </Link>
-                )}
+                  </span>
+                  <TapSwitch
+                    className="dial-tap-label"
+                    onTap={() => {
+                      haptics.tick("tap");
+                      go(current);
+                    }}
+                  />
+                </span>
                 <p className="dial-note">{current.note}</p>
               </div>
             </div>
@@ -419,11 +513,11 @@ export default function AstrolabeMenu({ items }: Props) {
             {items.map((item, i) => (
               <li key={item.label}>
                 {item.external ? (
-                  <a href={item.to} onFocus={() => snapTo(i)} {...linkProps(item)}>
+                  <a href={item.to} onFocus={() => onLinkFocus(i)} {...linkProps(item)}>
                     {item.label}
                   </a>
                 ) : (
-                  <Link to={item.to} onFocus={() => snapTo(i)} {...linkProps(item)}>
+                  <Link to={item.to} onFocus={() => onLinkFocus(i)} {...linkProps(item)}>
                     {item.label}
                   </Link>
                 )}
@@ -434,6 +528,7 @@ export default function AstrolabeMenu({ items }: Props) {
       </div>
 
       <div className="dial-trigger-wrap">
+        <div className="dial-trigger-stack">
         <button
           ref={triggerRef}
           type="button"
@@ -455,6 +550,8 @@ export default function AstrolabeMenu({ items }: Props) {
             <path className="dt-x" d="M17.5 17.5 L30.5 30.5 M30.5 17.5 L17.5 30.5" />
           </svg>
         </button>
+        <TapSwitch className="dial-trigger-hit" onTap={toggle} />
+        </div>
         <span className="dial-trigger-caption" aria-hidden="true">
           {open ? "Close" : "Navigate"}
         </span>

@@ -279,8 +279,12 @@
   animation: dial-swap 0.55s var(--ease-liturgy, ease-out) both;
 }
 
+.dial-label-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
 .dial-label {
-  pointer-events: auto;
   display: inline-flex;
   align-items: baseline;
   gap: 0.35rem;
@@ -303,7 +307,7 @@
   transition: transform 0.3s ease;
 }
 
-.dial-label:hover .dial-arrow {
+.dial-label-wrap:hover .dial-arrow {
   transform: translate(2px, -2px);
 }
 
@@ -425,4 +429,66 @@
     transition: none;
     animation: none;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Haptic layer. iOS 26.5+ ticks only when a real tap lands on a label  */
+/* for a native switch, so these invisible labels sit on every control. */
+/* ------------------------------------------------------------------ */
+
+.dial-switch {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dial-taps {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.dial-tap {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dial-tap-label,
+.dial-trigger-hit {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dial-tap-label {
+  pointer-events: auto;
+}
+
+.dial-trigger-stack {
+  position: relative;
+  width: 58px;
+  height: 58px;
+}
+
+.dial-trigger-hit {
+  border-radius: 50%;
+}
+
+/* The label is what the finger touches, so the press feedback is driven from it. */
+.dial-trigger-stack:has(.dial-trigger-hit:active) .dial-trigger {
+  transform: scale(0.93);
+}
+
+.dial-trigger-stack:has(.dial-trigger-hit:hover) .dial-trigger {
+  border-color: rgba(227, 204, 141, 0.7);
+  box-shadow: 0 0 28px rgba(194, 160, 82, 0.25), 0 10px 30px rgba(0, 0, 0, 0.5);
 }
