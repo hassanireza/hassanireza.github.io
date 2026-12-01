@@ -1,16 +1,16 @@
 <svg viewBox="0 0 900 220" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <style>
-      .bg     { fill: #050506; }
-      .stage  { fill: #0b0c10; stroke: rgba(233,228,218,0.16); stroke-width: 1; }
-      .title  { fill: #e9e4da; font-family: 'Fraunces', 'Cormorant Garamond', serif; font-style: italic; font-size: 15px; }
-      .sub    { fill: #6d727b; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; }
-      .num    { fill: #6d727b; font-family: 'JetBrains Mono', monospace; font-size: 10px; }
-      .kicker { fill: #6d727b; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: 0.22em; text-transform: uppercase; }
-      .edge   { stroke: rgba(233,228,218,0.3); stroke-width: 1.2; fill: none; marker-end: url(#a3); }
+      .bg     { fill: #08090b; }
+      .stage  { fill: #0d1013; stroke: rgba(230,227,218,0.16); stroke-width: 1; }
+      .title  { fill: #e6e3da; font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 15px; }
+      .sub    { fill: #7f8589; font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; font-size: 9.5px; }
+      .num    { fill: #7f8589; font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; font-size: 10px; }
+      .kicker { fill: #7f8589; font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; font-size: 9.5px; letter-spacing: 0.22em; text-transform: uppercase; }
+      .edge   { stroke: rgba(230,227,218,0.3); stroke-width: 1.2; fill: none; marker-end: url(#a3); }
     </style>
     <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#6d727b" />
+      <path d="M0,0 L10,5 L0,10 z" fill="#7f8589" />
     </marker>
   </defs>
   <rect class="bg" x="0" y="0" width="900" height="220" />

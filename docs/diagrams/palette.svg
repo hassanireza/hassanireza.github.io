@@ -1,44 +1,65 @@
-<svg viewBox="0 0 900 190" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 420 440" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <style>
-      .bg     { fill: #050506; }
-      .name   { fill: #e9e4da; font-family: 'Fraunces', 'Cormorant Garamond', serif; font-style: italic; font-size: 15px; }
-      .hex    { fill: #6d727b; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 0.02em; }
-      .kicker { fill: #6d727b; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: 0.22em; text-transform: uppercase; }
-      .sw     { stroke: rgba(233,228,218,0.14); stroke-width: 1; }
+      .bg     { fill: #08090b; }
+      .card   { fill: #0d1013; stroke: rgba(230,227,218,0.16); stroke-width: 1; }
+      .inner  { fill: #12161a; stroke: rgba(230,227,218,0.14); stroke-width: 1; }
+      .root   { stroke: rgba(230,227,218,0.4); }
+      .gcard  { stroke: #7e5d24; }
+      .title  { fill: #e6e3da; font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 500; }
+      .sub    { fill: #7f8589; font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; }
+      .kicker { fill: #7f8589; font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; }
+      .edge   { stroke: rgba(230,227,218,0.28); stroke-width: 1.2; fill: none; }
+      .acc    { stroke: #7c8891; stroke-width: 1.4; fill: none; }
+      .gl     { stroke: #7e5d24; stroke-width: 1.2; fill: none; }
+      .dot    { fill: #e6e3da; fill-opacity: 0.8; }
     </style>
   </defs>
-  <rect class="bg" x="0" y="0" width="900" height="190" />
-  <text class="kicker" x="30" y="34">Abyssal Liturgy — Core Palette</text>
-
-  <g transform="translate(30,54)">
-    <rect class="sw" width="110" height="80" rx="3" fill="#050506" />
-    <text class="name" x="0" y="102">Void</text>
-    <text class="hex" x="0" y="118">#050506</text>
-  </g>
-  <g transform="translate(175,54)">
-    <rect class="sw" width="110" height="80" rx="3" fill="#111318" />
-    <text class="name" x="0" y="102">Charcoal</text>
-    <text class="hex" x="0" y="118">#111318</text>
-  </g>
-  <g transform="translate(320,54)">
-    <rect class="sw" width="110" height="80" rx="3" fill="#2b3038" />
-    <text class="name" x="0" y="102">Slate</text>
-    <text class="hex" x="0" y="118">#2b3038</text>
-  </g>
-  <g transform="translate(465,54)">
-    <rect class="sw" width="110" height="80" rx="3" fill="#3c4b46" />
-    <text class="name" x="0" y="102">Bio</text>
-    <text class="hex" x="0" y="118">#3c4b46</text>
-  </g>
-  <g transform="translate(610,54)">
-    <rect class="sw" width="110" height="80" rx="3" fill="#6d727b" />
-    <text class="name" x="0" y="102">Ash</text>
-    <text class="hex" x="0" y="118">#6d727b</text>
-  </g>
-  <g transform="translate(755,54)">
-    <rect class="sw" width="110" height="80" rx="3" fill="#e9e4da" />
-    <text class="name" x="0" y="102" fill="#050506">Bone</text>
-    <text class="hex" x="0" y="118" fill="#6d727b">#e9e4da</text>
-  </g>
+  <rect class="bg" x="0" y="0" width="420" height="440" />
+  <text class="kicker" x="18" y="30" font-size="10" text-anchor="start">Abyssal Liturgy, core palette</text>
+  <rect x="18" y="56" width="40" height="34" rx="3" fill="#08090b" stroke="rgba(230,227,218,0.2)" stroke-width="1" />
+  <text class="title" x="68" y="70" font-size="14.5" text-anchor="start">Void</text>
+  <text class="sub" x="68" y="85" font-size="10.5" text-anchor="start">#08090b</text>
+  <rect x="18" y="102" width="40" height="34" rx="3" fill="#0d1013" stroke="rgba(230,227,218,0.2)" stroke-width="1" />
+  <text class="title" x="68" y="116" font-size="14.5" text-anchor="start">Charcoal</text>
+  <text class="sub" x="68" y="131" font-size="10.5" text-anchor="start">#0d1013</text>
+  <rect x="18" y="148" width="40" height="34" rx="3" fill="#12161a" stroke="rgba(230,227,218,0.2)" stroke-width="1" />
+  <text class="title" x="68" y="162" font-size="14.5" text-anchor="start">Deep Charcoal</text>
+  <text class="sub" x="68" y="177" font-size="10.5" text-anchor="start">#12161a</text>
+  <rect x="18" y="194" width="40" height="34" rx="3" fill="#7c8891" stroke="rgba(230,227,218,0.2)" stroke-width="1" />
+  <text class="title" x="68" y="208" font-size="14.5" text-anchor="start">Oxidized Silver</text>
+  <text class="sub" x="68" y="223" font-size="10.5" text-anchor="start">#7c8891</text>
+  <rect x="18" y="240" width="40" height="34" rx="3" fill="#7f8589" stroke="rgba(230,227,218,0.2)" stroke-width="1" />
+  <text class="title" x="68" y="254" font-size="14.5" text-anchor="start">Ash</text>
+  <text class="sub" x="68" y="269" font-size="10.5" text-anchor="start">#7f8589</text>
+  <rect x="18" y="286" width="40" height="34" rx="3" fill="#9aa3a8" stroke="rgba(230,227,218,0.2)" stroke-width="1" />
+  <text class="title" x="68" y="300" font-size="14.5" text-anchor="start">Fog</text>
+  <text class="sub" x="68" y="315" font-size="10.5" text-anchor="start">#9aa3a8</text>
+  <rect x="18" y="332" width="40" height="34" rx="3" fill="#c9cfd2" stroke="rgba(230,227,218,0.2)" stroke-width="1" />
+  <text class="title" x="68" y="346" font-size="14.5" text-anchor="start">Bright Silver</text>
+  <text class="sub" x="68" y="361" font-size="10.5" text-anchor="start">#c9cfd2</text>
+  <rect x="18" y="378" width="40" height="34" rx="3" fill="#e6e3da" stroke="rgba(230,227,218,0.2)" stroke-width="1" />
+  <text class="title" x="68" y="392" font-size="14.5" text-anchor="start">Bone</text>
+  <text class="sub" x="68" y="407" font-size="10.5" text-anchor="start">#e6e3da</text>
+  <line class="gl" x1="196" y1="257" x2="224" y2="257" stroke-dasharray="2 4" />
+  <rect x="230" y="240" width="40" height="34" rx="3" fill="#7e5d24" stroke="rgba(230,227,218,0.2)" stroke-width="1" />
+  <text class="title" x="280" y="254" font-size="14.5" text-anchor="start">Gilt Deep</text>
+  <text class="sub" x="280" y="269" font-size="10.5" text-anchor="start">#7e5d24</text>
+  <line class="gl" x1="196" y1="303" x2="224" y2="303" stroke-dasharray="2 4" />
+  <rect x="230" y="286" width="40" height="34" rx="3" fill="#c2a052" stroke="rgba(230,227,218,0.2)" stroke-width="1" />
+  <text class="title" x="280" y="300" font-size="14.5" text-anchor="start">Gilt</text>
+  <text class="sub" x="280" y="315" font-size="10.5" text-anchor="start">#c2a052</text>
+  <line class="gl" x1="196" y1="349" x2="224" y2="349" stroke-dasharray="2 4" />
+  <rect x="230" y="332" width="40" height="34" rx="3" fill="#e3cc8d" stroke="rgba(230,227,218,0.2)" stroke-width="1" />
+  <text class="title" x="280" y="346" font-size="14.5" text-anchor="start">Gilt Light</text>
+  <text class="sub" x="280" y="361" font-size="10.5" text-anchor="start">#e3cc8d</text>
+  <line class="gl" x1="196" y1="395" x2="224" y2="395" stroke-dasharray="2 4" />
+  <rect x="230" y="378" width="40" height="34" rx="3" fill="#eee3c2" stroke="rgba(230,227,218,0.2)" stroke-width="1" />
+  <text class="title" x="280" y="392" font-size="14.5" text-anchor="start">Gilt Peak</text>
+  <text class="sub" x="280" y="407" font-size="10.5" text-anchor="start">#eee3c2</text>
+  <text class="kicker" x="230" y="64" font-size="10" text-anchor="start">Gilt ramp</text>
+  <text class="sub" x="230" y="90" font-size="10.5" text-anchor="start">One warm light.</text>
+  <text class="sub" x="230" y="106" font-size="10.5" text-anchor="start">Matched to the neutral</text>
+  <text class="sub" x="230" y="122" font-size="10.5" text-anchor="start">beside it, step by step.</text>
+  <text class="sub" x="230" y="138" font-size="10.5" text-anchor="start">Graphics only, never text.</text>
 </svg>
