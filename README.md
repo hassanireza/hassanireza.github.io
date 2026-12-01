@@ -24,21 +24,37 @@ This is the source of my personal site: a single, fully typed React application 
 
 One design language, several distinct experiences, all in one app.
 
-| Route | Purpose |
-|---|---|
-| `/` | Landing page, canvas-based particle field |
-| `/portfolio` | Portfolio work, an editorial index grouped by discipline; rows always fill the grid for any project count. Includes a Creative Coding chapter where each generative piece opens a studio with its video beside syntax-highlighted source code, plus a searchable map of the whole page |
-| `/branding` | The Abyssal Liturgy brand system, published in full |
-| `/contact` | Contact form, Cloudflare Turnstile verified |
-| `/descent` | The Descent, an immersive, scroll-driven career retrospective |
-| `/journey` | My Journey, a self-graded skill tree and progress tracker |
-| `/journey/roadmap` | The full phase-by-phase roadmap and achievements |
-| `/journey/cheatsheets` | A catalog of long-form reference guides |
-| `/journey/cheatsheets/:slug` | An individual reference guide |
-| `*` | Branded 404, catch-all for unmatched paths |
+**The site**
+
+- `/`<br>Landing page with a canvas-based particle field
+- `/portfolio`<br>Editorial work index, grouped by discipline
+- `/branding`<br>The Abyssal Liturgy brand system, in full
+- `/contact`<br>Contact form, Cloudflare Turnstile verified
+
+**Career and learning**
+
+- `/descent`<br>The Descent, a scroll-driven career retrospective
+- `/journey`<br>My Journey, a self-graded skill tree and progress tracker
+- `/journey/roadmap`<br>Phase-by-phase roadmap and achievements
+- `/journey/cheatsheets`<br>Catalog of long-form reference guides
+- `/journey/cheatsheets/:slug`<br>A single reference guide
+
+**Fallback**
+
+- `*`<br>Branded 404, catch-all for unmatched paths
 
 <div align="center">
-  <img src="docs/diagrams/architecture.svg" alt="Architecture diagram showing main.tsx rendering App.tsx, which routes to Home, Portfolio, Contact, Branding, Descent, and Journey, each with supporting components" width="100%" />
+  <img src="docs/diagrams/architecture.svg" alt="Architecture diagram showing main.tsx rendering App.tsx, which routes to Home, Portfolio, Contact, Branding, Descent, Journey and NotFound, each with its supporting components" width="100%" />
+</div>
+
+### Inside `/portfolio`
+
+- **Editorial index:** work grouped by discipline, with rows that always fill the grid for any project count
+- **Creative Coding:** each generative piece opens a studio with its video beside syntax-highlighted source
+- **Page map:** a searchable map of the whole page
+
+<div align="center">
+  <img src="docs/diagrams/portfolio.svg" alt="Anatomy of the portfolio page: an editorial index grouped by discipline, a Creative Coding studio with video beside Monaco source code, and a searchable page map" width="100%" />
 </div>
 
 ---
@@ -48,7 +64,7 @@ One design language, several distinct experiences, all in one app.
 Every surface across every route draws from a single named system: **Abyssal Liturgy**. Near-monochrome, restrained, one light source per surface; everything else is allowed to stay dark. The full brandbook (palette, type scale, logo marks, motion language, and usage guidance) is published at [hassanireza.github.io/branding](https://hassanireza.github.io/branding); the tokens that implement it in code live in `src/styles/tokens.css`.
 
 <div align="center">
-  <img src="docs/diagrams/palette.svg" alt="Abyssal Liturgy core palette, from void to bone" width="100%" />
+  <img src="docs/diagrams/palette.svg" alt="Abyssal Liturgy palette: eight cool neutrals and a four-step gilt ramp, each gilt step matched in lightness to a neutral" width="100%" />
 </div>
 
 | Token | Hex | Role |
@@ -75,7 +91,7 @@ Type follows the same restraint: **Cormorant Garamond**, italic, for display; **
 ## Stack
 
 <div align="center">
-  <img src="docs/diagrams/stack.svg" alt="Radial stack map, React and TypeScript at the core, Vite, React Router, plain CSS, oxlint, Turnstile, and Formspree around it" width="100%" />
+  <img src="docs/diagrams/stack.svg" alt="Radial stack map, React and TypeScript at the core, with Vite, React Router, GSAP, Monaco Editor, plain CSS, oxlint, Turnstile, and Formspree around it" width="100%" />
 </div>
 
 - **React 19** with **TypeScript**, strict mode
