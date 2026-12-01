@@ -11,8 +11,10 @@
  *    - iOS 26.5 and later: WebKit also requires a TRUSTED event, so a click
  *      forwarded from script is ignored. The tick only plays when the user's
  *      own tap lands on a label for the switch. That means: one tick per real
- *      tap on a control that has a <TapSwitch> over it, and nothing for drags,
- *      timers or anything after an await.
+ *      tap on a control that has a <TapSwitch> over it, and nothing from timers or
+ *      anything after an await. The one exception is a finger that starts ON a
+ *      native switch and drags: WebKit tracks it and ticks on each thumb flip (see
+ *      dragTick.ts), which is how the dial ticks while turning.
  *
  * So `tick()` below plays on Android and on iOS up to 26.4. On newer iOS it is a
  * silent no-op by design, and the UI must put a TapSwitch under every control
