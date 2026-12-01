@@ -114,7 +114,7 @@
   {
     "id": "viber",
     "title": "Viber",
-    "desc": "A messaging interface, reimagined.",
+    "desc": "A single page photography viewer.",
     "img": "viber.webp",
     "category": "frontend-development",
     "href": "https://hassanireza.github.io/viber/"
