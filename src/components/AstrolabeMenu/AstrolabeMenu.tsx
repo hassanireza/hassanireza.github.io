@@ -350,11 +350,11 @@ export default function AstrolabeMenu({ items }: Props) {
             <svg className="dial-svg" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
               <defs>
                 <linearGradient id="dial-gold" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stopColor="#6d4f19" />
-                  <stop offset="0.35" stopColor="#e3bb62" />
-                  <stop offset="0.55" stopColor="#fff0c0" />
-                  <stop offset="0.8" stopColor="#b8872f" />
-                  <stop offset="1" stopColor="#6d4f19" />
+                  <stop offset="0" stopColor="#5e4519" />
+                  <stop offset="0.35" stopColor="#c2a052" />
+                  <stop offset="0.55" stopColor="#eee3c2" />
+                  <stop offset="0.8" stopColor="#9a7a36" />
+                  <stop offset="1" stopColor="#5e4519" />
                 </linearGradient>
                 <path id="dial-name-path" d={`M${C} ${C + R_TEXT} A${R_TEXT} ${R_TEXT} 0 0 1 ${C} ${C - R_TEXT} A${R_TEXT} ${R_TEXT} 0 0 1 ${C} ${C + R_TEXT}`} />
               </defs>
