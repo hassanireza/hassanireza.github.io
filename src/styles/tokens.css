@@ -23,6 +23,14 @@
   --accent-dim: rgba(124, 136, 145, 0.13);
   --accent-bright: #c9cfd2;
 
+  /* Gilt — the one warm light, reserved for the home mark and its dial. Each step sits on the
+     same OKLCH lightness rung as a neutral (deep~Ash, base~Fog, light~Bright Silver, peak=Bone),
+     so in greyscale it reads as the silver ramp and never outshines Bone. */
+  --gilt-deep: #7e5d24;
+  --gilt: #c2a052;
+  --gilt-light: #e3cc8d;
+  --gilt-peak: #eee3c2;
+
   --radius-card: 2px;
   --radius-img: 2px;
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 8px 40px rgba(0, 0, 0, 0.55);
