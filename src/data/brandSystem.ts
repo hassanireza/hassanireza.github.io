@@ -49,9 +49,13 @@ export class BrandSystemModel {
     { name: "Deep Charcoal", hex: "#12161a", usage: "Tertiary depth, nested surfaces." },
     { name: "Bone", hex: "#e6e3da", usage: "Primary text, headline weight, the only true highlight." },
     { name: "Fog", hex: "#9aa3a8", usage: "Secondary text, supporting copy." },
-    { name: "Ash", hex: "#565f64", usage: "Tertiary text, labels, eyebrows, timestamps." },
+    { name: "Ash", hex: "#7f8589", usage: "Tertiary text, labels, eyebrows, timestamps. Lifted from #565f64 to pass WCAG AA." },
     { name: "Oxidized Silver", hex: "#7c8891", usage: "Accent, hover states, active links." },
     { name: "Bright Silver", hex: "#c9cfd2", usage: "Accent peak, rare emphasis only." },
+    { name: "Gilt Deep", hex: "#7e5d24", usage: "Gold hairlines and engraved ticks. Graphics only, never text. Sits on Ash's lightness." },
+    { name: "Gilt", hex: "#c2a052", usage: "The gold body: particles, dial rings, stars. Sits on Fog's lightness." },
+    { name: "Gilt Light", hex: "#e3cc8d", usage: "Lit gold, the active star, the sheen across the name. Sits on Bright Silver's lightness." },
+    { name: "Gilt Peak", hex: "#eee3c2", usage: "Glints only. Matches Bone's lightness, so gold never outshines the one true highlight." },
   ];
 
   static readonly typography: TypeRole[] = [
@@ -163,6 +167,7 @@ export class BrandSystemModel {
         "matte glass",
         "raw linen",
         "oxidized silver",
+        "gold leaf, lit from one side",
       ],
     },
     {
@@ -206,13 +211,13 @@ export class BrandSystemModel {
   static readonly discipline: DisciplineEntry = {
     hold: [
       "Let most of the frame stay unreadable void",
-      "Single accent color, used sparingly and consistently",
+      "One accent family per surface: silver everywhere, Gilt only on the home mark and its dial",
       "Serif italic display paired with quiet sans body copy",
       "Slow, critically damped reveals on every route change",
       "Full clear space around the Tidal Halo mark, every time",
     ],
     avoid: [
-      "A second competing light source or accent color",
+      "A second accent family on the same surface, or Gilt as flat text or a panel fill",
       "Saturated, neon, or warm skin toned palettes",
       "Sharp, bouncy, or elastic motion curves",
       "Dense, high contrast blocks of decoration",
