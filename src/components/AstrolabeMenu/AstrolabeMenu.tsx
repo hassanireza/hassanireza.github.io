@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import { Link, useNavigate } from "react-router-dom";
 import { haptics } from "../../lib/haptics";
 import { playDialSound, unlockDialSound } from "../../lib/dialSound";
+import { DragTicker } from "../../lib/dragTick";
 import "./AstrolabeMenu.css";
 
 export interface DialItem {
@@ -91,6 +92,8 @@ export default function AstrolabeMenu({ items }: Props) {
   const wheelLock = useRef(0);
   const m = useRef({ rot: 0, target: 0, vel: 0, raf: 0, last: 0, dragging: false, quiet: false });
   const tapRingRef = useRef<HTMLDivElement>(null);
+  const ticker = useRef<DragTicker | null>(null);
+  const tapStarRef = useRef<(x: number, y: number) => void>(() => undefined);
   const lastLine = useRef(0);
   const motion = useRef({ rot: 0, t: 0, speed: 0 }); // measured angular speed, deg/s
   const lastFelt = useRef({ line: Number.NaN, at: 0 });
@@ -156,8 +159,10 @@ export default function AstrolabeMenu({ items }: Props) {
       if (f.line === line && now - f.at < 380) return;
       lastFelt.current = { line, at: now };
       haptics.tick(kind, speed);
-      // Where the browser cannot vibrate for a drag (iPhone on iOS 26.5+, desktop), the lock is heard instead.
-      if (!haptics.scripted) playDialSound(kind, speed);
+      // iPhone on iOS 26.5+: the switch under the finger flips once per line (twice for a seated star).
+      ticker.current?.request(kind === "detent" ? 2 : 1);
+      // Sound stands in wherever nothing can be felt: desktop, or an iPhone whose switch has not flipped yet.
+      if (!haptics.scripted && !ticker.current?.confirmed) playDialSound(kind, speed);
     },
     [],
   );
@@ -288,6 +293,18 @@ export default function AstrolabeMenu({ items }: Props) {
     return () => window.clearTimeout(t);
   }, [open, n, step]);
 
+  // iPhone on iOS 26.5+ only: a switch under the finger turns a drag into haptic ticks.
+  useEffect(() => {
+    const host = stageRef.current;
+    if (!host || !haptics.tapOnly) return;
+    const t = new DragTicker({ host, onTap: (x, y) => tapStarRef.current(x, y) });
+    ticker.current = t;
+    return () => {
+      t.destroy();
+      ticker.current = null;
+    };
+  }, []);
+
   useEffect(() => {
     const s = m.current;
     return () => {
@@ -331,10 +348,12 @@ export default function AstrolabeMenu({ items }: Props) {
     d.dist += Math.hypot(e.clientX - d.x, e.clientY - d.y);
     d.x = e.clientX;
     d.y = e.clientY;
+    ticker.current?.move(e.clientX, e.clientY);
     // A still finger is a tap, and a tap must reach the haptic label under it. So the stage
     // only captures the pointer once the finger has really started to drag.
     if (d.dist < 6) return;
-    if (!e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.setPointerCapture(e.pointerId);
+    // A touch that began on the haptic switch must not be captured, or WebKit stops tracking it.
+    if (!ticker.current?.isActive && !e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.setPointerCapture(e.pointerId);
     const a = angleOf(e.clientX, e.clientY);
     const delta = wrap180(a - d.lastAngle);
     const now = performance.now();
@@ -352,6 +371,7 @@ export default function AstrolabeMenu({ items }: Props) {
     d.id = -1;
     const s = m.current;
     s.dragging = false;
+    ticker.current?.end();
     // Release: a flick keeps spinning a little, then lands on the nearest star.
     const projected = s.rot + Math.max(-600, Math.min(600, d.vel)) * 0.16;
     s.target = -Math.round(-projected / step) * step;
@@ -371,6 +391,27 @@ export default function AstrolabeMenu({ items }: Props) {
     setTurned(true);
     m.current.quiet = false;
     snapTo(i);
+  };
+
+  /** A tap on the haptic switch (iPhone 26.5+): pick the star nearest the finger, ignoring the dead centre. */
+  tapStarRef.current = (x: number, y: number) => {
+    const r = stageRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const dx = x - (r.left + r.width / 2);
+    const dy = y - (r.top + r.height / 2);
+    const radius = Math.hypot(dx, dy) / (r.width / 2);
+    if (radius < 0.3 || radius > 1.08) return;
+    const tapAngle = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+    let best = 0;
+    let bestDiff = Infinity;
+    for (let i = 0; i < n; i++) {
+      const diff = Math.abs(wrap180(tapAngle - (i * step + m.current.rot)));
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        best = i;
+      }
+    }
+    onTapStar(best);
   };
 
   /** Keyboard focus moving to another link turns the dial there. Focus on the star already chosen changes nothing. */
@@ -484,7 +525,7 @@ export default function AstrolabeMenu({ items }: Props) {
               </g>
             </svg>
 
-            <div ref={tapRingRef} className="dial-taps">
+            <div ref={tapRingRef} className={haptics.tapOnly ? "dial-taps dial-taps--off" : "dial-taps"}>
               {items.map((item, i) => (
                 <TapSwitch
                   key={item.label}
