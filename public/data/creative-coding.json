@@ -302,57 +302,6 @@
         "filename": "scrying_basin.py",
         "language": "python"
       }
-    },
-    {
-      "id": "nodal-descent",
-      "title": "Nodal Descent",
-      "desc": "Pulses cross a dark plane and show only where the crests catch a low, raking light.",
-      "year": 2026,
-      "poster": "assets/creative/nodal-descent/poster.webp",
-      "video": "assets/creative/nodal-descent/nodal-descent.mp4",
-      "width": 1920,
-      "height": 1080,
-      "cover": "wide",
-      "tags": [
-        "Python",
-        "NumPy",
-        "Simulation",
-        "Wave equation"
-      ],
-      "about": [
-        "A wave simulation rendered as raking light. Ricker pulses are injected at the centre cell on an uneven schedule, and a damped leapfrog solver sends the ripples outward across a grid with absorbing edges.",
-        "The render never feeds back into the solver. Surface normals come from the height gradient, cast shadows from twelve height samples toward a low light, and a fixed grain texture lights up only where a crest catches that light. Three warm-up cycles bring the five second loop to a near periodic steady state."
-      ],
-      "equations": [
-        {
-          "label": "Wave equation",
-          "tex": "u_{tt} = c^{2}∇^{2}u"
-        },
-        {
-          "label": "Discrete update (leapfrog)",
-          "tex": "u^{n+1} = 2u^{n} − u^{n−1} + c^{2}Δt^{2}∇^{2}u^{n}"
-        }
-      ],
-      "specs": [
-        {
-          "label": "Output",
-          "value": "1920 x 1080, 30 fps"
-        },
-        {
-          "label": "Loop",
-          "value": "5 s"
-        },
-        {
-          "label": "Stack",
-          "value": "NumPy, SciPy, Pillow, FFmpeg"
-        }
-      ],
-      "run": "python wave_field.py --save wave.mp4",
-      "code": {
-        "src": "assets/creative/nodal-descent/wave_field.py",
-        "filename": "wave_field.py",
-        "language": "python"
-      }
     }
   ]
 }
