@@ -1,0 +1,78 @@
+.mc-art{display:block;width:100%;height:auto;overflow:visible}
+.mc-art .st,.mc-art .fi{stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.mc-art .st{fill:none}
+.mc-art .fi{fill:var(--void)}
+.mc-art .frame .st{stroke:var(--ash);stroke-width:1;opacity:.5}
+.mc-art .frame.on .st{stroke:var(--silver);opacity:.8}
+.mc-art .rough{filter:url(#mc-rough)}
+.mc-art.small .rough{filter:none}
+.mc-art .rv{fill:var(--ash);stroke:none}
+.mc-art .hit{fill:transparent;stroke:none;pointer-events:all}
+.mc-art .part[role=button]{cursor:pointer;outline:none}
+.mc-art .part.sel .hit{stroke:var(--silver);stroke-width:1;stroke-dasharray:3 5;vector-effect:non-scaling-stroke}
+.mc-art .part[role=button]:focus-visible .hit{stroke:var(--bright);stroke-dasharray:none}
+.mc-art.small .hit{display:none}
+/* locked: a faint hairline */
+.mc-art .part.locked .st,.mc-art .part.locked .fi{stroke:var(--ash);stroke-width:1;opacity:.5}
+/* now: bold, breathing */
+.mc-art .part.now .st,.mc-art .part.now .fi{stroke:var(--bone);stroke-width:2.4;opacity:1}
+.mc-art .part.now{animation:mc-breathe 2.2s ease-in-out infinite}
+/* done: lit */
+.mc-art .part.done .st,.mc-art .part.done .fi{stroke:var(--bright);stroke-width:1.5;opacity:1}
+.mc-art .part.done .lit{stroke:var(--ok);stroke-width:1.6}
+.mc-art .glow{fill:var(--ok)}
+.mc-art .part:not(.done) .mv{opacity:0}
+.mc-art.rust .part.done .st,.mc-art.rust .part.done .fi{stroke:var(--warn)}
+.mc-art.rust .part.done .lit{stroke:var(--warn)}
+.mc-art.rust .part.done .glow{fill:var(--warn)}
+.mc-art.rust .part.done .mv *,.mc-art.rust .part.done .mv{animation-duration:6s!important}
+.mc-art.small .part.now .st,.mc-art.small .part.now .fi{stroke-width:1.8}
+.mc-art.all .frame .st{stroke:var(--ok);opacity:.7}
+.mc-stage.boot .part.done.sel{animation:mc-boot 1.4s ease-out 1}
+
+/* motion, only on done parts */
+.part.done .a-spin{animation:mc-spin 3s linear infinite}
+.part.done .a-spinr{animation:mc-spin 3s linear infinite reverse}
+.part.done .a-flick{animation:mc-flick .7s ease-in-out infinite alternate}
+.part.done .a-rise{animation:mc-rise 3s ease-out infinite}
+.part.done .a-rise-in{animation:mc-drip 2s ease-in infinite}
+.part.done .a-blink{animation:mc-blink 1.6s steps(2,end) infinite}
+.part.done .a-swing{animation:mc-swing 3s ease-in-out infinite alternate}
+.part.done .a-wobble{animation:mc-wobble 2.4s ease-in-out infinite}
+.part.done .a-slide{animation:mc-slide 1.2s ease-in-out infinite alternate}
+.part.done .a-slide-wide{animation:mc-slide-wide 2.2s ease-in-out infinite alternate}
+.part.done .a-bob{animation:mc-bob 2.2s ease-in-out infinite alternate}
+.part.done .a-dash{animation:mc-dash 1s linear infinite}
+.part.done .a-ping{animation:mc-ping 2.4s ease-out infinite}
+.part.done .a-pulse{animation:mc-pulse 2s ease-in-out infinite}
+.part.done .a-strike{animation:mc-strike 1.1s cubic-bezier(.6,0,.9,.4) infinite alternate}
+.part.done .a-cross{animation:mc-cross 5s linear infinite}
+.part.done .a-stamp{animation:mc-stamp 1.6s ease-in-out infinite}
+.part.done .a-flap{animation:mc-flap 1.8s ease-in-out infinite alternate}
+.part.done .a-flip{animation:mc-flip 2.2s ease-in-out infinite alternate}
+.part.done .a-gate{animation:mc-gate 3s ease-in-out infinite alternate}
+.part.done .a-jump{animation:mc-jump 3s steps(1,end) infinite}
+.mc-art.small .part.done .mv{animation-play-state:running}
+@keyframes mc-breathe{0%,100%{opacity:.7}50%{opacity:1}}
+@keyframes mc-boot{0%{opacity:.2}40%{opacity:1;filter:brightness(1.8)}100%{opacity:1;filter:none}}
+@keyframes mc-spin{to{transform:rotate(360deg)}}
+@keyframes mc-flick{from{transform:scale(1,.82);opacity:.7}to{transform:scale(1.08,1.1);opacity:1}}
+@keyframes mc-rise{0%{transform:translateY(0) scale(.7);opacity:0}15%{opacity:.9}100%{transform:translateY(-34px) scale(1.5);opacity:0}}
+@keyframes mc-drip{0%{transform:translateY(0);opacity:1}100%{transform:translateY(60px);opacity:0}}
+@keyframes mc-blink{0%,100%{opacity:.15}50%{opacity:1}}
+@keyframes mc-swing{from{transform:rotate(-22deg)}to{transform:rotate(22deg)}}
+@keyframes mc-wobble{0%,100%{transform:rotate(-30deg)}30%{transform:rotate(25deg)}60%{transform:rotate(-8deg)}}
+@keyframes mc-slide{from{transform:translateX(-6px)}to{transform:translateX(8px)}}
+@keyframes mc-slide-wide{from{transform:translateX(-4px)}to{transform:translateX(82px)}}
+@keyframes mc-bob{from{transform:translateY(-4px)}to{transform:translateY(6px)}}
+@keyframes mc-dash{to{stroke-dashoffset:-16}}
+@keyframes mc-ping{0%{transform:scale(.3);opacity:.9}100%{transform:scale(1.5);opacity:0}}
+@keyframes mc-pulse{0%,100%{transform:scale(1);opacity:.8}50%{transform:scale(1.9);opacity:.3}}
+@keyframes mc-strike{from{transform:rotate(-40deg)}to{transform:rotate(18deg)}}
+@keyframes mc-cross{0%{transform:translateX(0);opacity:0}8%{opacity:.8}92%{opacity:.8}100%{transform:translateX(240px);opacity:0}}
+@keyframes mc-stamp{0%,100%{transform:translateY(0)}45%,55%{transform:translateY(20px)}}
+@keyframes mc-flap{from{transform:rotate(0)}to{transform:rotate(-40deg)}}
+@keyframes mc-flip{from{transform:rotate(-30deg)}to{transform:rotate(30deg)}}
+@keyframes mc-gate{from{transform:rotate(0)}to{transform:rotate(-70deg)}}
+@keyframes mc-jump{0%{transform:translateX(-22px)}25%{transform:translateX(12px)}50%{transform:translateX(-8px)}75%{transform:translateX(20px)}}
+@keyframes mc-lure{0%,100%{opacity:.5;transform:scale(.85)}50%{opacity:1;transform:scale(1.25)}}

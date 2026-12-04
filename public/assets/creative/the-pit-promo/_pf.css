@@ -1,0 +1,34 @@
+.pf{display:block;overflow:visible;color:var(--bone)}
+.pf.t-ok,.pit-hp.t-ok{color:var(--ok)}.pf.t-warn,.pit-hp.t-warn{color:var(--warn)}.pf.t-bad,.pit-hp.t-bad{color:var(--bad)}.pf.t-fog,.pit-hp.t-fog{color:var(--fog)}
+.pf rect{fill:currentColor}
+.pf .eye{fill:var(--void)}
+.pf .fist{fill:var(--bone)}
+.pf .back rect{opacity:.55}
+.pf-body{transform-origin:24px 68px;transform-box:view-box}
+.pf-limb{transition:none}
+.pf.idle .arm-f{animation:pf-sway 1.1s steps(2,end) infinite alternate}
+.pf.idle .arm-b{animation:pf-sway 1.1s steps(2,end) .55s infinite alternate}
+.pf.idle .leg-f{animation:pf-step 1.1s steps(2,end) infinite alternate}
+.pf.idle .leg-b{animation:pf-step 1.1s steps(2,end) .55s infinite alternate}
+.pf.punch .pf-body{animation:pf-lunge .5s steps(5,end) both}
+.pf.punch .arm-f{animation:pf-punch .5s steps(5,end) both}
+.pf.kick .pf-body{animation:pf-lunge .5s steps(5,end) both}
+.pf.kick .leg-f{animation:pf-kick .5s steps(5,end) both}
+.pf.guard .arm-f,.pf.guard .arm-b{transform:rotate(-150deg)}
+.pf.cast .arm-f,.pf.cast .arm-b,.pf.rage .arm-f,.pf.rage .arm-b,.pf.win .arm-f,.pf.win .arm-b{animation:pf-raise .5s steps(4,end) both}
+.pf.rage .pf-body{animation:pf-shake .25s steps(2,end) infinite}
+.pf.rage rect{fill:var(--warn)}.pf.cast .fist{fill:var(--ok)}
+.pf.heal rect{fill:var(--ok)}
+.pf.hurt .pf-body{animation:pf-hurt .45s steps(3,end) both}
+.pf.ko .pf-body{animation:pf-ko .7s steps(4,end) both}
+.pf.win .pf-body{animation:pf-hop .6s steps(2,end) infinite alternate}
+@keyframes pf-sway{from{transform:rotate(-6deg)}to{transform:rotate(7deg)}}
+@keyframes pf-step{from{transform:translateX(-1.5px)}to{transform:translateX(1.5px)}}
+@keyframes pf-punch{0%{transform:rotate(0)}50%,100%{transform:rotate(-92deg)}}
+@keyframes pf-kick{0%{transform:rotate(0)}50%,100%{transform:rotate(-85deg)}}
+@keyframes pf-raise{from{transform:rotate(0)}to{transform:rotate(-165deg)}}
+@keyframes pf-lunge{0%,100%{transform:translateX(0)}50%{transform:translateX(9px)}}
+@keyframes pf-hurt{0%{transform:translateX(0);opacity:1}30%{transform:translateX(-7px);opacity:.35}60%{transform:translateX(-4px);opacity:1}100%{transform:translateX(0)}}
+@keyframes pf-ko{to{transform:rotate(82deg) translateY(-2px)}}
+@keyframes pf-shake{from{transform:translateX(-1.5px)}to{transform:translateX(1.5px)}}
+@keyframes pf-hop{from{transform:translateY(0)}to{transform:translateY(-6px)}}
