@@ -17,16 +17,96 @@ interface Props {
   items: DialItem[];
 }
 
-/* Geometry in a 400 x 400 viewBox, centred on (200, 200). */
+/* Geometry in a 400 x 400 viewBox, centred on (200, 200).
+ *
+ * Radial bands, from the centre out. Nothing may cross into the next band:
+ *   stars   R_STARS 142, half height 10.5, up to 1.3x when selected, glint to ~158
+ *   names   baseline R_TEXT 164, cap height ~7, so they end at ~171
+ *   ticks   177 to 192 (stars longest), the fixed limb at 196
+ */
 const C = 200;
-/** Degrees per second at which the dial counts as "fast" (clicks tighten and lighten up to here). */
-const FAST_DEG_PER_S = 540;
-const R_STARS = 150;
-const R_TEXT = 166;
-const STAR = "M200 36 C201.2 44 203 47.2 214 50 C203 52.8 201.2 56 200 64 C198.8 56 197 52.8 186 50 C197 47.2 198.8 44 200 36Z";
+const R_STARS = 142;
+const R_TEXT = 164;
+const STAR_H = 10.5;
+const TICK_OUTER = 192;
+const TICK_STAR = 177;
+const TICK_MID = 182;
+const TICK_MINOR = 186;
 
-/** Tick lines per star-to-star segment. A star sits on every 12th line, so detents line up exactly. */
+/** Tick lines per star-to-star segment: 5 light lines, the halfway line, 5 light lines, then the next star. */
 const TICKS_PER_STEP = 12;
+const HALF = TICKS_PER_STEP / 2;
+
+/* ---- The feel of the ring --------------------------------------------------------------------
+ * The ring is a heavy, detented knob, not a pointer glued to the finger.
+ *   RATIO       the ring turns this much per degree of finger travel (gearing): slower, more control
+ *   DRAG_K/ZETA the ring is dragged by a damped spring toward the finger, so it has mass and lag
+ *   MAX_SPEED   the heaviest the flywheel can spin
+ *   detent()    every line is a small hill the ring dwells on; halfway lines and stars are higher
+ *   SETTLE_*    after release it coasts and seats on a star with a small, slow overshoot
+ */
+const RATIO = 0.6;
+const DRAG_K = 420;
+const DRAG_ZETA = 0.95;
+const MAX_SPEED = 520;
+const SETTLE_K = 105;
+const SETTLE_ZETA = 0.82;
+/** Degrees per second at which the dial counts as "fast" (clicks tighten and lighten up to here). */
+const FAST_DEG_PER_S = 360;
+/** A line may only click again after the ring has moved this far (in lines) from where it last clicked. */
+const REARM = 0.35;
+
+/** Pulls a free position onto the nearest line, harder on halfway lines and hardest on stars. */
+function detent(aim: number, lineDeg: number): number {
+  const u = aim / lineDeg;
+  const n = Math.round(u);
+  const f = u - n;
+  const k = (((-n % TICKS_PER_STEP) + TICKS_PER_STEP) % TICKS_PER_STEP) | 0;
+  const p = k === 0 ? 2.6 : k === HALF ? 2.0 : 1.5;
+  const a = Math.min(1, Math.abs(f) * 2);
+  return (n + (Math.sign(f) * Math.pow(a, p)) / 2) * lineDeg;
+}
+
+/** A four-point gem, cut into eight triangular facets around the centre. Centred on (0, 0). */
+const GEM_FACETS = (() => {
+  const h = STAR_H;
+  const w = h * 0.27;
+  const v: Array<[number, number]> = [
+    [0, -h],
+    [w, -w],
+    [h, 0],
+    [w, w],
+    [0, h],
+    [-w, w],
+    [-h, 0],
+    [-w, -w],
+  ];
+  return v.map((pt0, i) => {
+    const q = v[(i + 1) % v.length] as [number, number];
+    return `M0 0L${pt0[0].toFixed(2)} ${pt0[1].toFixed(2)}L${q[0].toFixed(2)} ${q[1].toFixed(2)}Z`;
+  });
+})();
+const GEM_OUTLINE = (() => {
+  const h = STAR_H;
+  const w = h * 0.27;
+  return `M0 ${-h}L${w} ${-w}L${h} 0L${w} ${w}L0 ${h}L${-w} ${w}L${-h} 0L${-w} ${-w}Z`;
+})();
+const GLINT = STAR_H * 1.2;
+
+/** One cut star: facets with their own tones, a hairline edge, and (when selected) a glint. */
+function Gem({ glint = true }: { glint?: boolean }) {
+  return (
+    <>
+      {GEM_FACETS.map((d, i) => (
+        <path key={i} className={`gem-f gem-f${i}`} d={d} />
+      ))}
+      <path className="gem-edge" d={GEM_OUTLINE} />
+      {glint && (
+        <path className="gem-glint" d={`M${-GLINT} 0H${GLINT}M0 ${-GLINT}V${GLINT}`} />
+      )}
+    </>
+  );
+}
 
 /**
  * The iPhone haptic. iOS 26.5+ only plays the system tick when the user's own tap lands on a
@@ -90,31 +170,39 @@ export default function AstrolabeMenu({ items }: Props) {
   const listRef = useRef<HTMLUListElement>(null);
   const activeRef = useRef(0);
   const wheelLock = useRef(0);
-  const m = useRef({ rot: 0, target: 0, vel: 0, raf: 0, last: 0, dragging: false, quiet: false });
+  const m = useRef({ rot: 0, aim: 0, target: 0, vel: 0, raf: 0, last: 0, dragging: false, quiet: false });
   const tapRingRef = useRef<HTMLDivElement>(null);
   const ticker = useRef<DragTicker | null>(null);
   const tapStarRef = useRef<(x: number, y: number) => void>(() => undefined);
-  const lastLine = useRef(0);
+  const prevLine = useRef(0); // the ring's position in lines at the last frame
+  const lineDeg = step / TICKS_PER_STEP;
   const motion = useRef({ rot: 0, t: 0, speed: 0 }); // measured angular speed, deg/s
-  const lastFelt = useRef({ line: Number.NaN, at: 0 });
+  const lastFelt = useRef({ line: Number.NaN, rot: 0, away: 0 });
   const drag = useRef({ id: -1, lastAngle: 0, lastT: 0, vel: 0, dist: 0, x: 0, y: 0 });
 
   /* ---------------------------------------------------------------- */
   /* Static artwork                                                    */
   /* ---------------------------------------------------------------- */
 
-  // One tick line every step/12 degrees: long on each star, medium halfway between, short between.
+  // One tick line every step/12 degrees: a long one on each star, a medium one halfway, light ones between.
+  // Drawn as three paths so the three kinds can differ in weight as well as length, and so each drawn line
+  // is exactly one line the haptics count.
   const ticks = useMemo(() => {
-    let d = "";
+    let minor = "";
+    let mid = "";
+    let star = "";
     const total = n * TICKS_PER_STEP;
     for (let k = 0; k < total; k++) {
       const a = (k * step) / TICKS_PER_STEP;
-      const inner = k % TICKS_PER_STEP === 0 ? 172 : k % (TICKS_PER_STEP / 2) === 0 ? 178 : 184;
-      const p1 = pt(a, inner);
-      const p2 = pt(a, 192);
-      d += `M${f2(p1.x)} ${f2(p1.y)}L${f2(p2.x)} ${f2(p2.y)}`;
+      const r = k % TICKS_PER_STEP === 0 ? TICK_STAR : k % HALF === 0 ? TICK_MID : TICK_MINOR;
+      const p1 = pt(a, r);
+      const p2 = pt(a, TICK_OUTER);
+      const d = `M${f2(p1.x)} ${f2(p1.y)}L${f2(p2.x)} ${f2(p2.y)}`;
+      if (k % TICKS_PER_STEP === 0) star += d;
+      else if (k % HALF === 0) mid += d;
+      else minor += d;
     }
-    return d;
+    return { minor, mid, star };
   }, [n, step]);
 
   const constellation = useMemo(
@@ -134,62 +222,69 @@ export default function AstrolabeMenu({ items }: Props) {
   /* Motion                                                            */
   /* ---------------------------------------------------------------- */
 
-  /** Plays the strongest line that passed the notch since the last frame. Silent while the dial winds open. */
-  const feel = useCallback(
-    (from: number, to: number, speed: number) => {
-      const lo = Math.min(from, to) + 1;
-      const hi = Math.max(from, to);
-      let kind: "tick" | "mark" | "detent" = "tick";
-      let line = hi;
-      for (let b = hi; b >= lo && b > hi - TICKS_PER_STEP * 2; b--) {
-        const r = ((b % TICKS_PER_STEP) + TICKS_PER_STEP) % TICKS_PER_STEP;
-        if (r === 0) {
-          kind = "detent";
-          line = b;
-          break;
-        }
-        if (r === TICKS_PER_STEP / 2 && kind === "tick") {
-          kind = "mark";
-          line = b;
-        }
+  /**
+   * Plays the strongest line that passed the notch since the last frame, so what the thumb feels is
+   * exactly what the eye sees: light click per light line, firmer click on the halfway line, a seated
+   * double knock on a star. Silent while the dial winds open.
+   */
+  const feel = useCallback((from: number, to: number, speed: number, rot: number) => {
+    // Lines are the integers of the ring's position in lines; one is crossed when it lies in (lo, hi].
+    const lo = Math.min(from, to);
+    const hi = Math.max(from, to);
+    const first = Math.floor(lo) + 1;
+    const last = Math.floor(hi);
+    if (last < first) return;
+    let kind: "tick" | "mark" | "detent" = "tick";
+    let line = last;
+    for (let b = last; b >= first && b > last - TICKS_PER_STEP * 2; b--) {
+      const r = ((b % TICKS_PER_STEP) + TICKS_PER_STEP) % TICKS_PER_STEP;
+      if (r === 0) {
+        kind = "detent";
+        line = b;
+        break;
       }
-      // A spring that overshoots a line and rebounds must click it once, not three times.
-      const now = performance.now();
-      const f = lastFelt.current;
-      if (f.line === line && now - f.at < 380) return;
-      lastFelt.current = { line, at: now };
-      haptics.tick(kind, speed);
-      // iPhone on iOS 26.5+: the switch under the finger flips once per line (twice for a seated star).
-      ticker.current?.request(kind === "detent" ? 2 : 1);
-      // Sound stands in wherever nothing can be felt: desktop, or an iPhone whose switch has not flipped yet.
-      if (!haptics.scripted && !ticker.current?.confirmed) playDialSound(kind, speed);
-    },
-    [],
-  );
+      if (r === HALF && kind === "tick") {
+        kind = "mark";
+        line = b;
+      }
+    }
+    // A line clicks again only after the ring has really left it, so a spring rebound or a finger
+    // trembling on a line never stutters, while a real back-and-forth does click each way.
+    const f = lastFelt.current;
+    if (f.line === line && f.away < REARM * lineDeg) return;
+    lastFelt.current = { line, rot, away: 0 };
+    haptics.tick(kind, speed);
+    // iPhone on iOS 26.5+: the switch under the finger flips once per line (twice for a seated star).
+    ticker.current?.request(kind === "detent" ? 2 : 1);
+    // Sound stands in wherever nothing can be felt: desktop, or an iPhone whose switch has not flipped yet.
+    if (!haptics.scripted && !ticker.current?.confirmed) playDialSound(kind, speed);
+  }, [lineDeg]);
 
   const paint = useCallback(() => {
     const s = m.current;
     const deg = `rotate(${s.rot.toFixed(3)} ${C} ${C})`;
     reteRef.current?.setAttribute("transform", deg);
     if (tapRingRef.current) tapRingRef.current.style.transform = `rotate(${s.rot.toFixed(3)}deg)`;
-    // Which tick line is under the notch now; every line crossed is a haptic opportunity.
     const nowMs = performance.now();
     const mo = motion.current;
     const dtMs = Math.max(1, nowMs - mo.t);
     mo.speed = mo.speed * 0.55 + ((Math.abs(s.rot - mo.rot) / dtMs) * 1000) * 0.45;
     mo.rot = s.rot;
     mo.t = nowMs;
-    const line = Math.floor((-s.rot / step) * TICKS_PER_STEP + 1e-9);
-    if (line !== lastLine.current) {
-      if (!s.quiet) feel(lastLine.current, line, Math.min(1, mo.speed / FAST_DEG_PER_S));
-      lastLine.current = line;
+    // Position in lines: line k sits under the notch exactly when this equals k.
+    const pos = -s.rot / lineDeg;
+    const away = Math.abs(s.rot - lastFelt.current.rot);
+    if (away > lastFelt.current.away) lastFelt.current.away = away;
+    if (pos !== prevLine.current) {
+      if (!s.quiet) feel(prevLine.current, pos, Math.min(1, mo.speed / FAST_DEG_PER_S), s.rot);
+      prevLine.current = pos;
     }
     const idx = ((Math.round(-s.rot / step) % n) + n) % n;
     if (idx !== activeRef.current) {
       activeRef.current = idx;
       setActive(idx);
     }
-  }, [n, step, feel]);
+  }, [n, step, feel, lineDeg]);
 
   const run = useCallback(() => {
     const s = m.current;
@@ -198,12 +293,22 @@ export default function AstrolabeMenu({ items }: Props) {
     const frame = (now: number) => {
       const dt = Math.min(0.033, (now - s.last) / 1000);
       s.last = now;
-      if (!s.dragging) {
-        // Underdamped spring: the ring overshoots its star a hair and snaps back.
-        const K = 170;
-        const damp = 2 * 0.62 * Math.sqrt(K);
+      if (s.dragging) {
+        // Heavy follow: the ring is dragged toward the (detented) finger position by a damped spring,
+        // so it has mass, lags a little, and cannot be whipped faster than MAX_SPEED.
+        const goal = detent(s.aim, lineDeg);
+        const damp = 2 * DRAG_ZETA * Math.sqrt(DRAG_K);
         for (let i = 0; i < 2; i++) {
-          s.vel += (K * (s.target - s.rot) - damp * s.vel) * (dt / 2);
+          s.vel += (DRAG_K * (goal - s.rot) - damp * s.vel) * (dt / 2);
+          s.vel = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, s.vel));
+          s.rot += s.vel * (dt / 2);
+        }
+        s.target = s.rot;
+      } else {
+        // Slow, slightly underdamped settle onto the star: a small overshoot that rocks back.
+        const damp = 2 * SETTLE_ZETA * Math.sqrt(SETTLE_K);
+        for (let i = 0; i < 2; i++) {
+          s.vel += (SETTLE_K * (s.target - s.rot) - damp * s.vel) * (dt / 2);
           s.rot += s.vel * (dt / 2);
         }
         if (Math.abs(s.target - s.rot) < 0.03 && Math.abs(s.vel) < 0.2) {
@@ -219,7 +324,7 @@ export default function AstrolabeMenu({ items }: Props) {
       s.raf = requestAnimationFrame(frame);
     };
     s.raf = requestAnimationFrame(frame);
-  }, [paint]);
+  }, [paint, lineDeg]);
 
   /** Turn so star `i` lands under the notch, by the shortest way round. */
   const snapTo = useCallback(
@@ -329,6 +434,7 @@ export default function AstrolabeMenu({ items }: Props) {
     const s = m.current;
     s.dragging = true;
     s.quiet = false;
+    s.aim = s.rot;
     s.vel = 0;
     const d = drag.current;
     d.id = e.pointerId;
@@ -361,8 +467,8 @@ export default function AstrolabeMenu({ items }: Props) {
     d.vel = d.vel * 0.7 + (delta / dt) * 0.3;
     d.lastAngle = a;
     d.lastT = now;
-    s.rot += delta;
-    s.target = s.rot;
+    // The finger only moves the aim point; the heavy ring follows it (see run()).
+    s.aim += delta * RATIO;
   };
 
   const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -373,7 +479,7 @@ export default function AstrolabeMenu({ items }: Props) {
     s.dragging = false;
     ticker.current?.end();
     // Release: a flick keeps spinning a little, then lands on the nearest star.
-    const projected = s.rot + Math.max(-600, Math.min(600, d.vel)) * 0.16;
+    const projected = s.rot + Math.max(-MAX_SPEED, Math.min(MAX_SPEED, s.vel)) * 0.2;
     s.target = -Math.round(-projected / step) * step;
     if (d.dist >= 6) setTurned(true);
     run();
@@ -484,12 +590,13 @@ export default function AstrolabeMenu({ items }: Props) {
           >
             <svg className="dial-svg" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
               <defs>
-                <linearGradient id="dial-gold" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stopColor="#5e4519" />
-                  <stop offset="0.35" stopColor="#c2a052" />
-                  <stop offset="0.55" stopColor="#eee3c2" />
-                  <stop offset="0.8" stopColor="#9a7a36" />
-                  <stop offset="1" stopColor="#5e4519" />
+                <linearGradient id="dial-diamond" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stopColor="#4a6b86" />
+                  <stop offset="0.3" stopColor="#94bcd8" />
+                  <stop offset="0.5" stopColor="#f4fbff" />
+                  <stop offset="0.66" stopColor="#cfe6f5" />
+                  <stop offset="0.85" stopColor="#6f95b3" />
+                  <stop offset="1" stopColor="#4a6b86" />
                 </linearGradient>
                 <path id="dial-name-path" d={`M${C} ${C + R_TEXT} A${R_TEXT} ${R_TEXT} 0 0 1 ${C} ${C - R_TEXT} A${R_TEXT} ${R_TEXT} 0 0 1 ${C} ${C + R_TEXT}`} />
               </defs>
@@ -500,11 +607,13 @@ export default function AstrolabeMenu({ items }: Props) {
 
               {/* The notch the selected star settles under */}
               <path className="dial-notch" d="M200 17 L193.5 3 L206.5 3 Z" />
-              <path className="dial-notch-line" d="M200 20 V28" />
+              <path className="dial-notch-line" d="M200 20 V23" />
 
               {/* The turning ring (the rete) */}
               <g ref={reteRef}>
-                <path className="dial-ticks" d={ticks} />
+                <path className="dial-ticks dial-ticks-minor" d={ticks.minor} />
+                <path className="dial-ticks dial-ticks-mid" d={ticks.mid} />
+                <path className="dial-ticks dial-ticks-star" d={ticks.star} />
                 <circle className="dial-ring dial-ring-stars" cx={C} cy={C} r={R_STARS} />
                 <polygon className="dial-constellation" points={constellation} />
                 {lesser.map((p, i) => (
@@ -513,12 +622,16 @@ export default function AstrolabeMenu({ items }: Props) {
                 {items.map((item, i) => (
                   <g key={item.label}>
                     <text className={`dial-name${i === active ? " is-active" : ""}`} textAnchor="middle">
-                      <textPath href="#dial-name-path" startOffset={`${((50 + (i * step) / 3.6) % 100).toFixed(3)}%`}>
+                      <textPath href="#dial-name-path" startOffset={`${((50.11 + (i * step) / 3.6) % 100).toFixed(3)}%`}>
                         {item.label}
                       </textPath>
                     </text>
                     <g transform={`rotate(${i * step} ${C} ${C})`}>
-                      <path className={`dial-star${i === active ? " is-active" : ""}`} d={STAR} />
+                      <g transform={`translate(${C} ${C - R_STARS})`}>
+                        <g className={`dial-star${i === active ? " is-active" : ""}`}>
+                          <Gem />
+                        </g>
+                      </g>
                     </g>
                   </g>
                 ))}
@@ -600,7 +713,11 @@ export default function AstrolabeMenu({ items }: Props) {
                 return <circle key={i} className="dt-dot" cx={p.x - C + 24} cy={p.y - C + 24} r={i === 0 ? 1.9 : 1.2} />;
               })}
             </g>
-            <path className="dt-star" d="M24 13 C24.6 19 26 22.4 35 24 C26 25.6 24.6 29 24 35 C23.4 29 22 25.6 13 24 C22 22.4 23.4 19 24 13Z" />
+            <g transform="translate(24 24) scale(1.05)">
+              <g className="dt-star">
+                <Gem glint={false} />
+              </g>
+            </g>
             <path className="dt-x" d="M17.5 17.5 L30.5 30.5 M30.5 17.5 L17.5 30.5" />
           </svg>
         </button>

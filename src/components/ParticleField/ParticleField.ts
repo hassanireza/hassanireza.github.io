@@ -1,27 +1,41 @@
 /**
- * Home-page particle field - "gold dust".
+ * Home-page particle field - "diamond dust".
  *
- * Two layers on one transparent canvas, drawn with the SAME gold particles
+ * Two layers on one transparent canvas, drawn with the SAME faceted stones
  * so the background dust and the R . H monogram read as one material:
  *
- *  1. DUST  - a drifting field of gold motes at different depths. A "wind"
+ *  1. DUST  - a drifting field of tiny cut stones at different depths. A "wind"
  *     carried by the phone's tilt (or the finger / mouse when there is no
  *     motion sensor) pushes it around with screen wrap-around.
  *
- *  2. MARK  - the monogram. Its particles are sampled from a high-resolution
+ *  2. MARK  - the monogram. Its stones are sampled from a high-resolution
  *     glyph mask (about 40% on the glyph outline, so edges are razor sharp)
  *     and are pulled in by a magnetic spring: weak at first so they sweep in
  *     along curved arcs, then violently strong so they snap onto the glyph,
  *     overshoot a hair and flash as they lock. Touch or a mouse pushes them
  *     away; the same spring pulls them back.
  *
+ * Why it reads as diamond and not as glass (or as gold):
+ *  - Body: a near-colourless, cold blue-white. Glass is soft and tinted green/blue and
+ *    gold is warm; a diamond is the clearest, coldest thing in the frame.
+ *  - Cut: every stone is a hard-edged, six-facet brilliant, not a smooth bead. Each facet is
+ *    shaded to its own tone, so a stone is dark steel on one side and white on the other.
+ *  - Contrast: diamond (index of refraction about 2.42, against about 1.5 for glass) bounces
+ *    most light back out, so a stone is mostly dark and then flashes almost pure white.
+ *  - Scintillation: as the light or the stone moves, each facet snaps on and off. That is the
+ *    sharp, per-stone flicker modelled here (a narrow power-curve pulse, not a soft sine).
+ *  - Fire: diamond splits white light into a spectrum (dispersion 0.044, about three times
+ *    glass). Only the very brightest flashes grow a thin cyan, violet, rose or amber fringe,
+ *    and the two-colour split is offset by a fraction of a pixel, the way fire really shows.
+ *  - Glints: an eight-ray star (long cross, short diagonals) like a lens catching a facet.
+ *
  * Lighting: every particle owns a tiny random "facet" normal. A light vector
- * (driven by tilt, finger, or a slow auto sweep) is dotted with it, so gold
- * flecks catch and lose the light individually, like gold leaf. A travelling
- * highlight band sweeps over everything now and then.
+ * (driven by tilt, finger, or a slow auto sweep) is dotted with it, so stones
+ * catch and lose the light individually. A travelling highlight band sweeps
+ * over everything now and then.
  *
  * Sharpness: sprites are rendered once at device resolution and blitted at
- * whole device pixels with no scaling, so no dot is ever bilinear-blurred.
+ * whole device pixels with no scaling, so no stone is ever bilinear-blurred.
  *
  * iOS: motion data needs requestPermission() from inside a real tap handler.
  * We listen for touchend/click (not pointerup, which Safari does not accept
@@ -82,9 +96,10 @@ const MAX_DPR = 3;
 const MASK_SCALE = 3; // glyph mask resolution multiplier
 const WRAP_MARGIN = 12;
 const FEATHER = 110; // px over which dust fades out around text
-const LEVELS = 10; // brightness steps per gold sprite
+const LEVELS = 10; // brightness steps per stone sprite
+const VARIANTS = 2; // facet rotations per size, so neighbouring stones are never identical
 const EDGE_SHARE = 0.4; // fraction of mark particles placed on the glyph outline
-const FLARE_SIZE = 18; // css px
+const FLARE_SIZE = 22; // css px
 
 const MARK_RADII = [0.42, 0.58, 0.78]; // css px
 const DUST_RADII = [0.46, 0.62, 0.84, 1.1];
@@ -97,22 +112,34 @@ const smoothstep = (e0: number, e1: number, x: number) => {
 const ease = (dt: number, tau: number) => 1 - Math.exp(-dt / tau);
 
 type RGB = [number, number, number];
-// The Gilt ramp from the brand system (tokens.css): shadow is sprite-only, the rest are
-// --gilt-deep, --gilt, --gilt-light and --gilt-peak (peak matches Bone's lightness).
-const GOLD_STOPS: RGB[] = [
-  [63, 40, 10], // shadow (sprite only)
-  [126, 93, 36], // gilt-deep  #7e5d24
-  [194, 160, 82], // gilt       #c2a052
-  [227, 204, 141], // gilt-light #e3cc8d
-  [238, 227, 194], // gilt-peak  #eee3c2
+// The Diamond ramp from the brand system (tokens.css): shadow is sprite-only, the rest are
+// --diamond-deep, --diamond, --diamond-light and --diamond-peak.
+const DIAMOND_STOPS: RGB[] = [
+  [18, 30, 46], // shadow (sprite only): the dark inside of a stone
+  [93, 127, 154], // diamond-deep  #5d7f9a
+  [148, 188, 216], // diamond       #94bcd8
+  [207, 230, 245], // diamond-light #cfe6f5
+  [244, 251, 255], // diamond-peak  #f4fbff
 ];
 
-function goldAt(t: number): RGB {
-  const f = clamp(t, 0, 1) * (GOLD_STOPS.length - 1);
-  const i = Math.min(GOLD_STOPS.length - 2, Math.floor(f));
+// Fire: the spectral fringe on the brightest flashes (tokens.css --fire-*).
+const FIRE: RGB[] = [
+  [110, 232, 255], // cyan
+  [176, 150, 255], // violet
+  [255, 150, 214], // rose
+  [255, 214, 140], // amber
+];
+const FIRE_COUNT = FIRE.length;
+
+// Facet shading for a six-facet stone, light from the upper left: -1 (shadow) .. 1 (flash).
+const FACETS = [0.95, 0.4, -0.35, -0.7, -0.15, 0.55];
+
+function diamondAt(t: number): RGB {
+  const f = clamp(t, 0, 1) * (DIAMOND_STOPS.length - 1);
+  const i = Math.min(DIAMOND_STOPS.length - 2, Math.floor(f));
   const k = f - i;
-  const a = GOLD_STOPS[i] as RGB;
-  const b = GOLD_STOPS[i + 1] as RGB;
+  const a = DIAMOND_STOPS[i] as RGB;
+  const b = DIAMOND_STOPS[i + 1] as RGB;
   return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 }
 
@@ -164,10 +191,10 @@ export class ParticleField {
   private box = { x: 0, y: 0, w: 1, h: 1 };
   private formedAt = 0; // time when the formation is basically done (for the intro sweep)
 
-  // Sprites: [size][level]
+  // Sprites: [size][level * VARIANTS + variant]
   private markSprites: HTMLCanvasElement[][] = [];
   private dustSprites: HTMLCanvasElement[][] = [];
-  private flareSprite: HTMLCanvasElement | null = null;
+  private flareSprites: HTMLCanvasElement[] = []; // [0] white, [1..] with a spectral fringe
 
   private zones: Rect[] = [];
   private zoneTimer = 0;
@@ -233,12 +260,12 @@ export class ParticleField {
   /* ------------------------------------------------------------------ */
 
   /**
-   * One gold fleck: a hard-edged disc shaded like a tiny metal bead (bright
-   * specular spot toward the upper left, darker bronze rim) at one of LEVELS
-   * brightness steps. Rendered at device resolution.
+   * One cut stone: a hard-edged hexagon split into six facets, each shaded to its own tone
+   * (white on the side facing the light, steel-dark opposite) at one of LEVELS brightness
+   * steps, with a small bright table facet near the top. Rendered at device resolution.
    */
-  private makeGold(cssRadius: number, level: number): HTMLCanvasElement {
-    const r = Math.max(0.85, cssRadius * this.dpr);
+  private makeStone(cssRadius: number, level: number, variant: number): HTMLCanvasElement {
+    const r = Math.max(0.95, cssRadius * this.dpr * 1.08);
     const px = Math.ceil(r * 2) + 4;
     const c = document.createElement("canvas");
     c.width = px;
@@ -246,22 +273,39 @@ export class ParticleField {
     const g = c.getContext("2d");
     if (!g) return c;
     const mid = px / 2;
-    const base = goldAt(level / (LEVELS - 1));
-    const hi = mix(base, [238, 227, 194], 0.55);
-    const rim = mix(base, [26, 16, 4], 0.5);
-    const grad = g.createRadialGradient(mid - r * 0.32, mid - r * 0.36, 0, mid, mid, r);
-    grad.addColorStop(0, css(hi));
-    grad.addColorStop(0.5, css(base));
-    grad.addColorStop(1, css(rim));
-    g.fillStyle = grad;
-    g.beginPath();
-    g.arc(mid, mid, r, 0, Math.PI * 2);
-    g.fill();
+    const base = diamondAt(level / (LEVELS - 1));
+    const white = DIAMOND_STOPS[DIAMOND_STOPS.length - 1] as RGB;
+    const dark = DIAMOND_STOPS[0] as RGB;
+    const turn = variant * (Math.PI / 6) + 0.18;
+    const spread = 0.35 + 0.4 * (1 - level / (LEVELS - 1)); // dim stones keep more contrast between facets
+    for (let f = 0; f < 6; f++) {
+      const a0 = turn + (f * Math.PI) / 3;
+      const a1 = a0 + Math.PI / 3;
+      const shade = FACETS[f] as number;
+      const tone = shade >= 0 ? mix(base, white, shade * (1 - spread * 0.5)) : mix(base, dark, -shade * (0.35 + spread));
+      g.fillStyle = css(tone);
+      g.beginPath();
+      g.moveTo(mid, mid);
+      g.lineTo(mid + Math.cos(a0) * r, mid + Math.sin(a0) * r);
+      g.lineTo(mid + Math.cos(a1) * r, mid + Math.sin(a1) * r);
+      g.closePath();
+      g.fill();
+    }
+    if (r > 1.6) {
+      // The table: a small flash of near-white where the light lands.
+      g.fillStyle = css(mix(base, white, 0.85), 0.9);
+      g.beginPath();
+      g.arc(mid - r * 0.22, mid - r * 0.26, r * 0.26, 0, Math.PI * 2);
+      g.fill();
+    }
     return c;
   }
 
-  /** Four-point star flare, drawn additively on the brightest flecks. */
-  private makeFlare(): HTMLCanvasElement {
+  /**
+   * Eight-ray glint, drawn additively on the brightest stones: a long cross, short diagonals, and a
+   * fringe of spectral colour at the ray tips. `hue` -1 gives a pure white-blue glint; 0..3 add fire.
+   */
+  private makeFlare(hue: number): HTMLCanvasElement {
     const px = Math.ceil(FLARE_SIZE * this.dpr);
     const c = document.createElement("canvas");
     c.width = px;
@@ -269,34 +313,41 @@ export class ParticleField {
     const g = c.getContext("2d");
     if (!g) return c;
     const mid = px / 2;
-    const glow = g.createRadialGradient(mid, mid, 0, mid, mid, mid * 0.5);
-    glow.addColorStop(0, "rgba(227,204,141,0.5)");
-    glow.addColorStop(1, "rgba(227,204,141,0)");
+    const fire: RGB = hue >= 0 ? (FIRE[hue] as RGB) : [207, 230, 245];
+    const glow = g.createRadialGradient(mid, mid, 0, mid, mid, mid * 0.42);
+    glow.addColorStop(0, "rgba(244,251,255,0.55)");
+    glow.addColorStop(1, "rgba(207,230,245,0)");
     g.fillStyle = glow;
     g.fillRect(0, 0, px, px);
 
-    const line = Math.max(1, Math.round(this.dpr * 0.8));
-    const beam = (horizontal: boolean, alpha: number) => {
-      const half = mid;
-      const grad = horizontal
-        ? g.createLinearGradient(mid - half, 0, mid + half, 0)
-        : g.createLinearGradient(0, mid - half, 0, mid + half);
-      grad.addColorStop(0, "rgba(227,204,141,0)");
-      grad.addColorStop(0.5, `rgba(238,227,194,${alpha})`);
-      grad.addColorStop(1, "rgba(227,204,141,0)");
+    const line = Math.max(1, Math.round(this.dpr * 0.7));
+    const beam = (angle: number, length: number, alpha: number) => {
+      g.save();
+      g.translate(mid, mid);
+      g.rotate(angle);
+      const grad = g.createLinearGradient(-length, 0, length, 0);
+      grad.addColorStop(0, css(fire, 0));
+      grad.addColorStop(0.3, css(fire, alpha * 0.7));
+      grad.addColorStop(0.5, `rgba(244,251,255,${alpha})`);
+      grad.addColorStop(0.7, css(fire, alpha * 0.7));
+      grad.addColorStop(1, css(fire, 0));
       g.fillStyle = grad;
-      if (horizontal) g.fillRect(mid - half, Math.round(mid - line / 2), half * 2, line);
-      else g.fillRect(Math.round(mid - line / 2), mid - half, line, half * 2);
+      g.fillRect(-length, -line / 2, length * 2, line);
+      g.restore();
     };
-    beam(true, 0.95);
-    beam(false, 0.95);
+    beam(0, mid, 0.95);
+    beam(Math.PI / 2, mid, 0.95);
+    beam(Math.PI / 4, mid * 0.52, 0.6);
+    beam(-Math.PI / 4, mid * 0.52, 0.6);
     return c;
   }
 
   private buildSprites(): void {
-    this.markSprites = MARK_RADII.map((r) => Array.from({ length: LEVELS }, (_, l) => this.makeGold(r, l)));
-    this.dustSprites = DUST_RADII.map((r) => Array.from({ length: LEVELS }, (_, l) => this.makeGold(r, l)));
-    this.flareSprite = this.makeFlare();
+    const set = (r: number) =>
+      Array.from({ length: LEVELS * VARIANTS }, (_, i) => this.makeStone(r, Math.floor(i / VARIANTS), i % VARIANTS));
+    this.markSprites = MARK_RADII.map(set);
+    this.dustSprites = DUST_RADII.map(set);
+    this.flareSprites = [-1, ...FIRE.map((_, i) => i)].map((h) => this.makeFlare(h));
   }
 
   /* ------------------------------------------------------------------ */
@@ -489,7 +540,7 @@ export class ParticleField {
       this.mtx[i] = tx;
       this.mty[i] = ty;
 
-      // Born as loose gold dust anywhere on screen, with a sideways velocity so the
+      // Born as loose diamond dust anywhere on screen, with a sideways velocity so the
       // pull bends them into curved, field-line-like arcs instead of straight lines.
       const sx = Math.random() * w;
       const sy = Math.random() * h;
@@ -509,7 +560,7 @@ export class ParticleField {
       this.mnx[i] = Math.cos(a);
       this.mny[i] = Math.sin(a);
       this.msize[i] = isEdge[i] ? (Math.random() < 0.65 ? 0 : 1) : Math.floor(Math.random() * 3);
-      this.mflare[i] = Math.random() < 0.07 ? 1 : 0;
+      this.mflare[i] = Math.random() < 0.09 ? 1 + Math.floor(Math.random() * 3) : 0; // 0 none, 1 white, 2.. fire
     }
     this.formedAt = this.time + 1.25;
   }
@@ -559,7 +610,7 @@ export class ParticleField {
     this.pointer.y = -9999;
   }
 
-  /** A tap lands like a shock wave: nearby gold is thrown outward, then the magnet takes it back. */
+  /** A tap lands like a shock wave: nearby stones are thrown outward, then the magnet takes it back. */
   private burst(x: number, y: number): void {
     const R = Math.min(this.width, this.height) * 0.5;
     for (let i = 0; i < this.mCount; i++) {
@@ -892,17 +943,20 @@ export class ParticleField {
     const bandOn = band > -0.5;
     const ca = 0.94;
     const sa = -0.34; // the highlight band runs on a shallow diagonal
-    const flares: number[] = []; // x, y, alpha triplets, drawn additively afterwards
+    const flares: number[] = []; // x, y, alpha, sprite quadruples, drawn additively afterwards
     let lastAlpha = -1;
 
     // Dust
     for (const d of this.dust) {
-      const twinkle = 0.85 + 0.15 * Math.sin(t * 0.8 + d.p1 * 3);
+      const twinkle = 0.88 + 0.12 * Math.sin(t * 0.8 + d.p1 * 3);
       const dot = d.nx * Lx + d.ny * Ly;
       const diff = dot > 0 ? dot : 0;
       const d2 = diff * diff;
       const spec = d2 * d2 * d2;
-      let b = 0.34 + 0.14 * diff + 0.5 * spec;
+      // Scintillation: a facet snapping into the light, a narrow pulse rather than a soft sine.
+      const pulse = Math.sin(t * (0.9 + (d.p2 % 1.7)) + d.p1 * 5);
+      const scint = pulse > 0 ? Math.pow(pulse, 16) : 0;
+      let b = 0.3 + 0.12 * diff + 0.5 * spec + 0.42 * scint;
       if (bandOn) {
         const proj = (d.x / this.width) * ca + (d.y / this.height) * sa;
         const k = (proj - (band * 0.94 - 0.05)) / 0.12;
@@ -911,13 +965,17 @@ export class ParticleField {
       b *= 0.72 + 0.28 * d.z;
       const alpha = Math.min(1, (0.6 + 0.4 * d.z) * d.dim * twinkle);
       if (alpha < 0.02) continue;
-      const sprite = (this.dustSprites[d.size] as HTMLCanvasElement[])[this.level(b)] as HTMLCanvasElement;
+      const sprite = (this.dustSprites[d.size] as HTMLCanvasElement[])[this.level(b) * VARIANTS + (d.p1 > Math.PI ? 1 : 0)] as HTMLCanvasElement;
       if (alpha !== lastAlpha) {
         ctx.globalAlpha = alpha;
         lastAlpha = alpha;
       }
       ctx.drawImage(sprite, Math.round(d.x * dpr - sprite.width / 2), Math.round(d.y * dpr - sprite.height / 2));
-      if (d.flare && b > 0.9) flares.push(d.x, d.y, Math.min(1, (b - 0.9) * 5) * alpha * 0.8);
+      if (d.flare && b > 0.88) {
+        // Only the hardest flashes carry fire (sprites 1..4); most glints stay white-blue (sprite 0).
+        const fire = scint > 0.55 ? 1 + Math.floor((d.p2 * 7) % FIRE_COUNT) : 0;
+        flares.push(d.x, d.y, Math.min(1, (b - 0.88) * 5) * alpha * 0.85, fire);
+      }
     }
 
     // Mark
@@ -936,31 +994,42 @@ export class ParticleField {
       const vx = this.mvx[i] as number;
       const vy = this.mvy[i] as number;
       const speedGlow = Math.min(1, Math.sqrt(vx * vx + vy * vy) / 520);
-      let b = 0.42 + 0.16 * diff + 0.6 * spec + (this.mflash[i] as number) * 0.6 + speedGlow * 0.45;
+      const ph = this.mphase[i] as number;
+      const pulse = Math.sin(t * (1.1 + (ph % 1.3)) + ph * 3);
+      const scint = pulse > 0 ? Math.pow(pulse, 14) : 0;
+      let b = 0.4 + 0.14 * diff + 0.62 * spec + 0.4 * scint + (this.mflash[i] as number) * 0.6 + speedGlow * 0.45;
       if (bandOn) {
         const proj = ((x - bx) * ca + (y - by) * sa) / span;
         const k = (proj - band * 0.9) / 0.085;
         b += 0.55 * Math.exp(-k * k);
       }
-      // A slow per-fleck shimmer so even a still mark never looks flat.
-      b += 0.06 * Math.sin(t * 1.4 + (this.mphase[i] as number) * 2);
-      const sprite = (this.markSprites[this.msize[i] as number] as HTMLCanvasElement[])[this.level(b)] as HTMLCanvasElement;
+      // A slow per-stone shimmer so even a still mark never looks flat.
+      b += 0.05 * Math.sin(t * 1.4 + ph * 2);
+      const sprite = (this.markSprites[this.msize[i] as number] as HTMLCanvasElement[])[this.level(b) * VARIANTS + (i & 1)] as HTMLCanvasElement;
       if (appear !== lastAlpha) {
         ctx.globalAlpha = appear;
         lastAlpha = appear;
       }
       ctx.drawImage(sprite, Math.round(x * dpr - sprite.width / 2), Math.round(y * dpr - sprite.height / 2));
-      if (this.mflare[i] === 1 && b > 0.95) flares.push(x, y, Math.min(1, (b - 0.95) * 8) * appear * 0.85);
+      const fk = this.mflare[i] as number;
+      if (fk > 0 && b > 0.92) {
+        // fk 1 = white glint; 2 and 3 may grow a fringe of fire when the flash is at its hardest.
+        const fire = fk > 1 && scint > 0.5 ? 1 + ((i + fk) % FIRE_COUNT) : 0;
+        flares.push(x, y, Math.min(1, (b - 0.92) * 8) * appear * 0.9, fire);
+      }
     }
 
-    // Glints: additive four-point flares on the brightest flecks.
-    const flare = this.flareSprite;
-    if (flare && flares.length > 0) {
+    // Glints: additive eight-ray flares on the brightest stones. Sprite 0 is white-blue, 1..4 carry fire.
+    const sprites = this.flareSprites;
+    if (sprites.length > 0 && flares.length > 0) {
       ctx.globalCompositeOperation = "lighter";
-      const half = flare.width / 2;
-      for (let i = 0; i < flares.length; i += 3) {
+      for (let i = 0; i < flares.length; i += 4) {
+        const sp = sprites[flares[i + 3] as number] as HTMLCanvasElement;
+        const half = sp.width / 2;
+        const fx = flares[i] as number;
+        const fy = flares[i + 1] as number;
         ctx.globalAlpha = flares[i + 2] as number;
-        ctx.drawImage(flare, Math.round((flares[i] as number) * dpr - half), Math.round((flares[i + 1] as number) * dpr - half));
+        ctx.drawImage(sp, Math.round(fx * dpr - half), Math.round(fy * dpr - half));
       }
       ctx.globalCompositeOperation = "source-over";
     }

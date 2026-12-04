@@ -1,9 +1,10 @@
-/* Gold, scoped to the menu so the rest of the site keeps its Abyssal Liturgy palette. */
+/* Diamond, scoped to the menu so the rest of the site keeps its Abyssal Liturgy palette. */
 .astro {
-  --g1: var(--gilt-deep);
-  --g2: var(--gilt);
-  --g3: var(--gilt-light);
-  --g4: var(--gilt-peak);
+  --g1: var(--diamond-deep);
+  --g2: var(--diamond);
+  --g3: var(--diamond-light);
+  --g4: var(--diamond-peak);
+  --gdark: #3d566c;
 }
 
 /* ------------------------------------------------------------------ */
@@ -29,16 +30,16 @@
   height: 58px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(194, 160, 82, 0.38);
+  border: 1px solid rgba(148, 188, 216, 0.38);
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, rgba(227, 204, 141, 0.1), rgba(8, 9, 11, 0.7) 70%);
+  background: radial-gradient(circle at 35% 30%, rgba(207, 230, 245, 0.1), rgba(8, 9, 11, 0.7) 70%);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   color: var(--g3);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: transform 0.35s var(--ease-liturgy, ease-out), border-color 0.35s ease, box-shadow 0.5s ease;
-  box-shadow: 0 0 0 0 rgba(227, 204, 141, 0), 0 10px 30px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 0 0 rgba(207, 230, 245, 0), 0 10px 30px rgba(0, 0, 0, 0.5);
 }
 
 .dial-trigger svg {
@@ -48,8 +49,8 @@
 }
 
 .dial-trigger:hover {
-  border-color: rgba(227, 204, 141, 0.7);
-  box-shadow: 0 0 28px rgba(194, 160, 82, 0.25), 0 10px 30px rgba(0, 0, 0, 0.5);
+  border-color: rgba(207, 230, 245, 0.7);
+  box-shadow: 0 0 28px rgba(148, 188, 216, 0.25), 0 10px 30px rgba(0, 0, 0, 0.5);
 }
 
 .dial-trigger:active {
@@ -63,7 +64,7 @@
 
 .dt-ring {
   fill: none;
-  stroke: rgba(194, 160, 82, 0.45);
+  stroke: rgba(148, 188, 216, 0.45);
   stroke-width: 0.7;
 }
 
@@ -77,8 +78,8 @@
 }
 
 .dt-star {
-  fill: var(--g3);
-  transform-origin: 24px 24px;
+  transform-box: fill-box;
+  transform-origin: center;
   transition: transform 0.6s var(--ease-liturgy, ease-out), opacity 0.4s ease;
 }
 
@@ -132,7 +133,7 @@
   place-items: center;
   padding-bottom: 6.5rem;
   background:
-    radial-gradient(ellipse 70% 50% at 50% 42%, rgba(194, 160, 82, 0.09), transparent 70%),
+    radial-gradient(ellipse 70% 50% at 50% 42%, rgba(148, 188, 216, 0.09), transparent 70%),
     rgba(6, 7, 9, 0.9);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
@@ -190,7 +191,7 @@
 
 .dial-ring {
   fill: none;
-  stroke: url(#dial-gold);
+  stroke: url(#dial-diamond);
 }
 
 .dial-ring-limb {
@@ -210,29 +211,43 @@
 
 .dial-ticks {
   fill: none;
-  stroke: rgba(194, 160, 82, 0.55);
-  stroke-width: 0.8;
+  stroke-linecap: butt;
+}
+
+.dial-ticks-minor {
+  stroke: rgba(148, 188, 216, 0.4);
+  stroke-width: 0.7;
+}
+
+.dial-ticks-mid {
+  stroke: rgba(207, 230, 245, 0.7);
+  stroke-width: 1;
+}
+
+.dial-ticks-star {
+  stroke: var(--g4);
+  stroke-width: 1.3;
 }
 
 .dial-notch {
   fill: var(--g3);
-  filter: drop-shadow(0 0 5px rgba(227, 204, 141, 0.8));
+  filter: drop-shadow(0 0 4px rgba(207, 230, 245, 0.8));
 }
 
 .dial-notch-line {
-  stroke: rgba(227, 204, 141, 0.6);
+  stroke: rgba(207, 230, 245, 0.6);
   stroke-width: 0.8;
 }
 
 .dial-constellation {
-  fill: rgba(194, 160, 82, 0.03);
-  stroke: rgba(194, 160, 82, 0.28);
+  fill: rgba(148, 188, 216, 0.03);
+  stroke: rgba(148, 188, 216, 0.28);
   stroke-width: 0.6;
   stroke-linejoin: round;
 }
 
 .dial-lesser {
-  fill: rgba(194, 160, 82, 0.5);
+  fill: rgba(148, 188, 216, 0.5);
 }
 
 .dial-name {
@@ -241,7 +256,7 @@
   font-weight: 500;
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  fill: rgba(194, 160, 82, 0.5);
+  fill: rgba(148, 188, 216, 0.62);
   transition: fill 0.4s ease;
 }
 
@@ -249,19 +264,68 @@
   fill: var(--g4);
 }
 
+/* A cut star: eight facets, each its own tone. Dark steel on the shadow side, white on the lit side. */
+.gem-f0 { fill: #cfe6f5; }
+.gem-f1 { fill: #94bcd8; }
+.gem-f2 { fill: #5d7f9a; }
+.gem-f3 { fill: var(--gdark); }
+.gem-f4 { fill: #4a6b86; }
+.gem-f5 { fill: #5d7f9a; }
+.gem-f6 { fill: #94bcd8; }
+.gem-f7 { fill: #f4fbff; }
+
+.gem-edge {
+  fill: none;
+  stroke: rgba(244, 251, 255, 0.55);
+  stroke-width: 0.35;
+  stroke-linejoin: miter;
+}
+
+.gem-glint {
+  fill: none;
+  stroke: var(--g4);
+  stroke-width: 0.5;
+  stroke-linecap: round;
+  opacity: 0;
+}
+
+/* The selected star grows only a little (never into the names or the ticks), brightens, and scintillates. */
 .dial-star {
-  fill: var(--g2);
-  opacity: 0.6;
+  opacity: 0.7;
   transform-box: fill-box;
   transform-origin: center;
-  transition: transform 0.6s var(--ease-liturgy, ease-out), opacity 0.4s ease, fill 0.4s ease;
+  transition: transform 0.6s var(--ease-liturgy, ease-out), opacity 0.4s ease, filter 0.4s ease;
 }
 
 .dial-star.is-active {
-  fill: var(--g4);
   opacity: 1;
-  transform: scale(1.7);
-  filter: drop-shadow(0 0 7px rgba(227, 204, 141, 0.9));
+  transform: scale(1.3);
+  filter: drop-shadow(0 0 3px rgba(207, 230, 245, 0.75));
+}
+
+.dial-star.is-active .gem-glint {
+  animation: gem-glint 2.6s ease-in-out infinite;
+}
+
+/* Scintillation: facets snap to white one after another, sharply, not in a smooth pulse. */
+.dial-star.is-active .gem-f0 { animation: gem-flash 2.6s steps(1, end) infinite 0s; }
+.dial-star.is-active .gem-f2 { animation: gem-flash 2.6s steps(1, end) infinite 0.55s; }
+.dial-star.is-active .gem-f5 { animation: gem-flash 2.6s steps(1, end) infinite 1.1s; }
+.dial-star.is-active .gem-f6 { animation: gem-flash 2.6s steps(1, end) infinite 1.7s; }
+
+@keyframes gem-flash {
+  0%, 100% { filter: none; }
+  4% { filter: brightness(1.9) saturate(0.4); }
+  9% { filter: none; }
+}
+
+/* Fire: the glint carries a brief fringe of spectrum as it flashes. */
+@keyframes gem-glint {
+  0%, 55%, 100% { opacity: 0; stroke: var(--g4); }
+  62% { opacity: 1; stroke: var(--fire-cyan); }
+  70% { opacity: 1; stroke: var(--g4); }
+  78% { opacity: 0.8; stroke: var(--fire-rose); }
+  86% { opacity: 0; stroke: var(--fire-amber); }
 }
 
 /* Centre readout: the selected name, large, and the line that says where it leads. */
@@ -295,7 +359,7 @@
   font-size: clamp(1.55rem, 7.2vw, 2.3rem);
   line-height: 1.05;
   color: var(--g4);
-  text-shadow: 0 0 24px rgba(194, 160, 82, 0.35);
+  text-shadow: 0 0 24px rgba(148, 188, 216, 0.35);
   padding: 0.4rem 0.2rem;
   -webkit-tap-highlight-color: transparent;
 }
@@ -414,6 +478,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .dial-star.is-active .gem-glint,
+  .dial-star.is-active .gem-f0,
+  .dial-star.is-active .gem-f2,
+  .dial-star.is-active .gem-f5,
+  .dial-star.is-active .gem-f6 {
+    animation: none;
+  }
   .dial-trigger-wrap {
     animation: none;
   }
@@ -490,8 +561,8 @@
 }
 
 .dial-trigger-stack:has(.dial-trigger-hit:hover) .dial-trigger {
-  border-color: rgba(227, 204, 141, 0.7);
-  box-shadow: 0 0 28px rgba(194, 160, 82, 0.25), 0 10px 30px rgba(0, 0, 0, 0.5);
+  border-color: rgba(207, 230, 245, 0.7);
+  box-shadow: 0 0 28px rgba(148, 188, 216, 0.25), 0 10px 30px rgba(0, 0, 0, 0.5);
 }
 
 /* On iPhone 26.5+ the drag switch covers the dial and takes every touch, so the wedges step aside. */

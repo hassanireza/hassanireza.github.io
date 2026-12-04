@@ -28,7 +28,7 @@ export default function Home() {
     };
   }, []);
 
-  // The light that glides over the gold particles also glides over the name.
+  // The light that glides over the diamond particles also glides over the name.
   const handleLight = useCallback((lx: number) => {
     nameRef.current?.style.setProperty("--sheen", `${(50 + lx * 58).toFixed(1)}%`);
   }, []);

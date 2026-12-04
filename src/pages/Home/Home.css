@@ -9,7 +9,7 @@ body.home-fullscreen #root {
 
 .ui {
   --bone: #e6e3da;
-  --gold-lit: var(--gilt-light);
+  --diamond-lit: var(--diamond-light);
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -17,14 +17,14 @@ body.home-fullscreen #root {
   align-items: flex-end;
 }
 
-/* Warm pool of light behind the mark, and a deep vignette so the gold glows out of the dark. */
+/* Cold pool of light behind the mark, and a deep vignette so the diamond flashes out of the dark. */
 .ui::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(ellipse 70% 38% at 50% 34%, rgba(194, 160, 82, 0.07), transparent 70%),
+    radial-gradient(ellipse 70% 38% at 50% 34%, rgba(148, 188, 216, 0.08), transparent 70%),
     linear-gradient(to top, rgba(8, 9, 11, 0.75), transparent 38%);
   pointer-events: none;
 }
@@ -43,7 +43,7 @@ body.home-fullscreen #root {
   padding: 0 4rem 3.4rem;
 }
 
-/* The name: bone-coloured, with a band of gold light that follows the same light as the particles. */
+/* The name: bone-coloured, with a band of diamond light that follows the same light as the particles. */
 .name {
   --sheen: 50%;
   display: inline-block;
@@ -59,7 +59,7 @@ body.home-fullscreen #root {
     100deg,
     var(--bone) 0%,
     var(--bone) calc(var(--sheen) - 24%),
-    var(--gold-lit) var(--sheen),
+    var(--diamond-lit) var(--sheen),
     var(--bone) calc(var(--sheen) + 24%),
     var(--bone) 100%
   );

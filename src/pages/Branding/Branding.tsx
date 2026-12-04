@@ -130,13 +130,14 @@ export default function Branding() {
 
       <RevealSection id="palette" idx="02" title="Palette">
         <p className="section-intro">
-          Twelve tokens: three backgrounds, three text weights, two silver accents and four steps of
-          Gilt. The silvers are cool (hue about 230 to 240) and nearly colourless; Gilt is their
-          warm complement, hue 78 to 92, the same family as Bone. Every Gilt step sits on the same
-          lightness as a neutral (Deep on Ash, Gilt on Fog, Light on Bright Silver, Peak on Bone),
-          so in greyscale it reads as the silver ramp and never outshines Bone. Gilt is light, not
-          paint: particles, hairlines and a passing sheen, only on the home mark and its dial. Tap a
-          swatch to copy its hex value.
+          Sixteen tokens: three backgrounds, three text weights, two silver accents, four steps of
+          Diamond and four fire colours. The silvers are cool and nearly colourless; Diamond shares
+          their hue (about 235 to 245) but is lighter and a little bluer, so it reads as light
+          passing through a stone rather than as metal. It is not glass: glass is soft and tinted,
+          while a diamond is hard, almost colourless, and mostly dark until a facet flashes white.
+          The four fire colours are dispersion, the spectrum a diamond splits light into, and appear
+          only as the fringe of a glint. Diamond is light, not paint: stones, hairlines and a passing
+          sheen, only on the home mark and its dial. Tap a swatch to copy its hex value.
         </p>
         <div className="palette-grid stagger">
           {BrandSystemModel.palette.map((token) => (

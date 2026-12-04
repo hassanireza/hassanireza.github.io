@@ -23,7 +23,7 @@ function textZones(): Rect[] {
 interface Props {
   /** Reports the motion-sensor state so the page can show a one-time "tap, then tilt" cue on iOS. */
   onMotionState?: (state: MotionState) => void;
-  /** Light direction (-1..1), about 30x per second, for the gold sheen on the name. */
+  /** Light direction (-1..1), about 30x per second, for the diamond sheen on the name. */
   onLight?: (lx: number, ly: number) => void;
 }
 
