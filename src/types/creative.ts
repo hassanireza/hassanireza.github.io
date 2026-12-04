@@ -88,7 +88,7 @@ export function workIdFromHash(hash: string): string | null {
   return match ? match[1] : null;
 }
 
-/** Path of a work's own page, e.g. "/portfolio/creative-coding/scrying-basin". */
+/** Path of a work's own page, e.g. "/portfolio/creative-coding/aurum-maze-promo". */
 export function workPath(id: string): string {
   return `/portfolio/${CREATIVE_SECTION_ID}/${id}`;
 }
