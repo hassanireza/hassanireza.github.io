@@ -37,7 +37,7 @@ export function Footer() {
 
       <div className="foot-row">
         <span className="foot-note">
-          REZA HASSANI &middot; FRONT-END DEVELOPER &middot; UI/UX DESIGNER
+          REZA HASSANI &middot; FRONT-END DEVELOPER &middot; CREATIVE TECHNOLOGIST
           &middot; CREATIVE TECHNOLOGIST
         </span>
         <span className="foot-note" id="depth-readout">

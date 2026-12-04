@@ -13,7 +13,7 @@
 
 <br />
 
-This is the source of my personal site: a single, fully typed React application carrying my portfolio, my brand system, an interactive career roadmap, and a running record of what I'm learning, all under one design language. It's a private project, not open for contribution, kept here as a working reference for myself and a public demonstration of how I like to build.
+This is the source of my personal site: a single, fully typed React application carrying my portfolio, my brand system, an interactive career roadmap, and a Creative Coding studio of films rendered entirely from code, and a running record of what I'm learning, all under one design language. It's a private project, not open for contribution, kept here as a working reference for myself and a public demonstration of how I like to build.
 
 **Live site:** [hassanireza.github.io](https://hassanireza.github.io/)
 **Brand system:** [Abyssal Liturgy](https://hassanireza.github.io/branding)

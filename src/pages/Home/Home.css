@@ -160,6 +160,23 @@ body.home-fullscreen #root {
   }
 }
 
+/* The role is two phrases. On a phone they stack rather than wrap mid-phrase. */
+.role span {
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .role span {
+    display: block;
+  }
+  .role-sep {
+    display: none !important;
+  }
+  .role span + span {
+    margin-top: 0.35rem;
+  }
+}
+
 @media (max-width: 600px) {
   .identity {
     padding: 0 1.6rem calc(env(safe-area-inset-bottom, 0px) + 8.4rem);

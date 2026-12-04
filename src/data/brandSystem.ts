@@ -66,7 +66,7 @@ export class BrandSystemModel {
     {
       role: "Display",
       meta: "Cormorant Garamond · Italic · Weight 300",
-      sample: "code meets motion",
+      sample: "code, drawn in light",
       variant: "display",
     },
     {

@@ -428,7 +428,7 @@ export default function Portfolio() {
           <div className="pf-footer-cta">
             <span className="pf-eyebrow">Next</span>
             <p className="pf-footer-line">
-              Open to front-end and <em>UI/UX</em> collaborations.
+              Open to front-end, <em>UI/UX</em> and creative-technology collaborations.
             </p>
             <Link to="/contact" className="pf-footer-button">
               Start a conversation

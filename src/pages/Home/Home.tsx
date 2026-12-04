@@ -6,7 +6,7 @@ import "./Home.css";
 
 /** Order matters: it is the order of the stars around the dial. */
 const DESTINATIONS: DialItem[] = [
-  { label: "Portfolio", to: "/portfolio", note: "Selected work, built and animated." },
+  { label: "Portfolio", to: "/portfolio", note: "Interfaces, and films made of code and light." },
   { label: "The Descent", to: "/descent", note: "A fall into the dark, driven by scroll." },
   { label: "My Journey", to: "/journey", note: "The road to full-stack Python." },
   { label: "The Gambit", to: "/gambit", note: "Game theory, played as games." },
@@ -48,9 +48,13 @@ export default function Home() {
             <h1 className="name" ref={nameRef}>
               Reza Hassani
             </h1>
-            <p className="role">Frontend Developer &nbsp;&middot;&nbsp; Animator</p>
+            <p className="role">
+              <span>Frontend Developer</span>
+              <span className="role-sep" aria-hidden="true">&nbsp;&middot;&nbsp;</span>
+              <span>Creative Technologist</span>
+            </p>
             <p className="summary">
-              Building interfaces where code meets motion. Python, Django, React and the spaces between.
+              Interfaces and films, made of code and light. React, Python, Django and the spaces between.
             </p>
           </div>
         </div>
