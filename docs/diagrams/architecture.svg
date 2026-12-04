@@ -5,13 +5,13 @@
       .card   { fill: #0d1013; stroke: rgba(230,227,218,0.16); stroke-width: 1; }
       .inner  { fill: #12161a; stroke: rgba(230,227,218,0.14); stroke-width: 1; }
       .root   { stroke: rgba(230,227,218,0.4); }
-      .gcard  { stroke: #7e5d24; }
+      .gcard  { stroke: #5d7f9a; }
       .title  { fill: #e6e3da; font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 500; }
       .sub    { fill: #7f8589; font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; }
       .kicker { fill: #7f8589; font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; }
       .edge   { stroke: rgba(230,227,218,0.28); stroke-width: 1.2; fill: none; }
       .acc    { stroke: #7c8891; stroke-width: 1.4; fill: none; }
-      .gl     { stroke: #7e5d24; stroke-width: 1.2; fill: none; }
+      .gl     { stroke: #5d7f9a; stroke-width: 1.2; fill: none; }
       .dot    { fill: #e6e3da; fill-opacity: 0.8; }
     </style>
   </defs>
@@ -113,5 +113,5 @@
   <line class="acc" x1="18" y1="876" x2="48" y2="876" />
   <text class="sub" x="56" y="879.5" font-size="10" text-anchor="start">Wildcard, catch-all route</text>
   <line class="gl" x1="18" y1="896" x2="48" y2="896" />
-  <text class="sub" x="56" y="899.5" font-size="10" text-anchor="start">Gilt hairline, home only</text>
+  <text class="sub" x="56" y="899.5" font-size="10" text-anchor="start">Diamond hairline, home only</text>
 </svg>
