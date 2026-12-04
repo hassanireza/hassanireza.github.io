@@ -23,13 +23,18 @@
 
 export type HapticKind = "tick" | "mark" | "detent" | "tap";
 
-// Pulse lengths in ms as [slow, fast]. Slow turning gets deliberate clicks; fast turning gets
-// shorter, lighter ones that the motor can still separate. Detents (the lock seating) never shorten.
-const ANDROID: Record<HapticKind, [number, number]> = { tick: [9, 4], mark: [14, 7], detent: [22, 22], tap: [12, 12] };
+// Pulse lengths in ms as [slow, fast]. The three dial kinds are meant to be told apart by touch:
+//   tick    a light click for each of the 5 lines either side of the halfway line
+//   mark    a firmer click on the halfway line
+//   detent  a heavy thud as a star seats (never shortened, so it always lands)
+// Slow turning gets deliberate clicks; fast turning gets shorter ones the motor can still separate.
+const ANDROID: Record<HapticKind, [number, number]> = { tick: [10, 6], mark: [17, 11], detent: [30, 30], tap: [12, 12] };
 
 // Pulses closer together than this blur into one buzz on a phone motor. Shrinks with speed.
-const GAP_SLOW_MS = 38;
-const GAP_FAST_MS = 22;
+// Light ticks yield first; the halfway mark yields only to a very recent pulse; stars and taps never yield.
+const GAP_SLOW_MS = 34;
+const GAP_FAST_MS = 24;
+const MARK_GAP_MS = 14;
 
 const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
 const isIOS =
@@ -81,7 +86,8 @@ export const haptics = {
     const now = performance.now();
     const k = Math.min(1, Math.max(0, speed));
     // Detents and taps always win; the lighter ticks yield to whatever just played.
-    if ((kind === "tick" || kind === "mark") && now - last < GAP_SLOW_MS + (GAP_FAST_MS - GAP_SLOW_MS) * k) return;
+    const gap = kind === "tick" ? GAP_SLOW_MS + (GAP_FAST_MS - GAP_SLOW_MS) * k : kind === "mark" ? MARK_GAP_MS : 0;
+    if (gap > 0 && now - last < gap) return;
     last = now;
     try {
       if (scriptedSwitchWorks) {
