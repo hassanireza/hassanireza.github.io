@@ -179,6 +179,206 @@
         "filename": "hype_film.py",
         "language": "python"
       }
+    },
+    {
+      "id": "machine-promo",
+      "title": "Machine: The Sunken Works",
+      "desc": "A thirty second kinetic type trailer for Machine, the Python game where you wake nine drowned machines. The game's own hand-drawn line art, cut to a synthesized 150 BPM score that mixes Machinarium-style marimba with trance, deep sub bass and a breakbeat.",
+      "year": 2026,
+      "poster": "assets/creative/machine-promo/poster.webp",
+      "video": "assets/creative/machine-promo/machine-promo.mp4",
+      "width": 1280,
+      "height": 720,
+      "cover": "wide",
+      "tags": [
+        "Python",
+        "NumPy",
+        "SVG",
+        "Kinetic type",
+        "Synthesis"
+      ],
+      "about": [
+        "The machines are the game's own art. The film reads the SVG that the app renders for each department and redraws it in code: the hand wobble on the static line work, the locked, bold and lit looks of a part, rivets, dashes, and every CSS animation of the app re-implemented as a function of time.",
+        "The score is synthesized in NumPy at 150 BPM in E dorian: music box and marimba hockets in 3+3+2, a clarinet lead, clock ticks, a four on the floor kick with a rolling sub, trance arpeggios and break ghost snares. One event list feeds both the synth and the renderer, so every key click, pluck and ignition lands on a whole frame.",
+        "The cut follows the game. A cold open, a title drop, one Python line typed into a code panel while four hidden checks tick and a part switches on, then eight departments at one part per eighth note. A tape stop turns the Works to amber rust until Service brings it back, and nine machines wake in a nine note run."
+      ],
+      "equations": [
+        {
+          "label": "Frames per beat",
+          "tex": "\\frac{60}{150}\\,\\mathrm{s} \\times 30\\,\\mathrm{fps} = 12"
+        }
+      ],
+      "specs": [
+        {
+          "label": "Output",
+          "value": "1280 x 720, 30 fps, 29.9 s"
+        },
+        {
+          "label": "Tempo",
+          "value": "150 BPM, E dorian"
+        },
+        {
+          "label": "Stack",
+          "value": "NumPy, SciPy, OpenCV, Pillow, svgelements, FFmpeg"
+        }
+      ],
+      "run": "python machine_promo.py --save machine-promo.mp4",
+      "code": {
+        "src": "assets/creative/machine-promo/machine_promo.py",
+        "filename": "machine_promo.py",
+        "language": "python"
+      }
+    },
+    {
+      "id": "the-pit-promo",
+      "title": "The Pit: Your Code Decides Who Wins",
+      "desc": "A thirty second trailer for The Pit, episode two of Noctiluca Machine. Pixel fighters and the game's own art, a duel settled by a line of Python, drawn frame by frame from HTML and cut to an original 150 BPM score.",
+      "year": 2026,
+      "poster": "assets/creative/the-pit-promo/poster.webp",
+      "video": "assets/creative/the-pit-promo/the-pit-promo.mp4",
+      "width": 1280,
+      "height": 720,
+      "cover": "wide",
+      "tags": [
+        "HTML",
+        "CSS",
+        "Playwright",
+        "Python",
+        "Synthesis"
+      ],
+      "about": [
+        "Every asset is the game's own: the rig, ring, drill, vault, lords and cart scenes, the pixel fighters, Mote, the icon paths, the art and fighter keyframes from the game's stylesheet and the favicon mark. The promo is a single HTML page that a script seeks to each frame, so every frame is deterministic.",
+        "One event list feeds the synth and the picture. The score is written in Python at 150 BPM in D phrygian, and the same timeline drives the typed hero dictionary, the eight moves of the duel between Mote and Rust, the six chapters and the boss reveal, with twelve frames to the beat.",
+        "A safe space audit renders the page and checks text against text, text against art and the frame margins before any video is made."
+      ],
+      "equations": [
+        {
+          "label": "Frames per beat",
+          "tex": "\\frac{60}{150}\\,\\mathrm{s} \\times 30\\,\\mathrm{fps} = 12"
+        }
+      ],
+      "specs": [
+        {
+          "label": "Output",
+          "value": "1280 x 720, 30 fps, 30 s"
+        },
+        {
+          "label": "Tempo",
+          "value": "150 BPM, D phrygian"
+        },
+        {
+          "label": "Stack",
+          "value": "HTML, CSS, Playwright, NumPy, SciPy, FFmpeg"
+        }
+      ],
+      "run": "python score.py && python build.py && python render.py --video the-pit-promo.mp4 --audio out/pit_promo_score.wav",
+      "code": {
+        "src": "assets/creative/the-pit-promo/promo.src.html",
+        "filename": "promo.src.html",
+        "language": "html"
+      }
+    },
+    {
+      "id": "hadopsalm-promo",
+      "title": "Hadopsalm: The Descent",
+      "desc": "A thirty second trailer for Hadopsalm, the mobile web puzzle game. A vertical plunge from 0 to 11,000 metres through the app's own interface, type that rises in and sinks out, and an epic trance score with a very heavy sub, all rendered from code.",
+      "year": 2026,
+      "poster": "assets/creative/hadopsalm-promo/poster.webp",
+      "video": "assets/creative/hadopsalm-promo/hadopsalm-promo.mp4",
+      "width": 1280,
+      "height": 720,
+      "cover": "wide",
+      "tags": [
+        "Python",
+        "NumPy",
+        "Kinetic type",
+        "UI in code",
+        "Synthesis"
+      ],
+      "about": [
+        "The camera only goes down. A depth ruler scrolls past, a counter runs from 0 to 11,000 metres, a stratum line sweeps up the frame as each chapter begins, and every word rises in letter by letter and sinks out.",
+        "Every interface on screen is drawn in code from the app's own tokens: the browser with the Lens revealing hidden ink, source rows, the Wire with its status pills, the Jar, the glyph rail, a sealed sandbox that answers alert(1), the Bench and the rank ladder. The icons are the app's own SVG paths, and its three status tints are separate masks in the grade.",
+        "The score is synthesized in NumPy at 144 BPM in A minor: a four on the floor kick with a 46 Hz tail, an offbeat sub bass, side-chained gated supersaws, a plucked arpeggio, an anthem lead, two snare rolls and a silent breath before each drop. At 60 fps a beat is exactly 25 frames, so 30 seconds is exactly 18 bars."
+      ],
+      "equations": [
+        {
+          "label": "Frames per beat",
+          "tex": "\\frac{60}{144}\\,\\mathrm{s} \\times 60\\,\\mathrm{fps} = 25"
+        }
+      ],
+      "specs": [
+        {
+          "label": "Output",
+          "value": "1280 x 720, 60 fps, 30 s"
+        },
+        {
+          "label": "Tempo",
+          "value": "144 BPM, A minor"
+        },
+        {
+          "label": "Stack",
+          "value": "NumPy, SciPy, OpenCV, Pillow, svgelements, FFmpeg"
+        },
+        {
+          "label": "Note",
+          "value": "Very heavy sub bass, play with care"
+        }
+      ],
+      "run": "python hadopsalm_promo.py --save hadopsalm-promo.mp4",
+      "code": {
+        "src": "assets/creative/hadopsalm-promo/hadopsalm_promo.py",
+        "filename": "hadopsalm_promo.py",
+        "language": "python"
+      }
+    },
+    {
+      "id": "kalyxis-teaser",
+      "title": "Kalyxis: Write It. Run It. Anywhere.",
+      "desc": "A thirteen second teaser for Kalyxis, a code editor for the phone that runs in the browser. The whole film is drawn in pure Python with Pillow and NumPy, with FFmpeg only as the encoder, cut to a score on a 145 BPM beat grid.",
+      "year": 2026,
+      "poster": "assets/creative/kalyxis-teaser/poster.webp",
+      "video": "assets/creative/kalyxis-teaser/kalyxis-teaser.mp4",
+      "width": 1280,
+      "height": 720,
+      "cover": "wide",
+      "tags": [
+        "Python",
+        "Pillow",
+        "NumPy",
+        "Kinetic type",
+        "Design system"
+      ],
+      "about": [
+        "kalyxis_teaser.py is the entire film. Every frame is composed with Pillow and NumPy at 2x supersampling, then piped to FFmpeg for encoding. There is no HTML and no browser in the pipeline.",
+        "The cuts sit on a 145 BPM grid measured from the music, where beat k lands at 0.062 + k x 0.4135 seconds. The look is the app's design system: dusk ink, bone type, star gold and a signal red field, set in Cormorant Garamond, Jost and JetBrains Mono, with the new app icon as the mark.",
+        "The same script also saves stills at any time and runs an audit that checks the safe area and text contrast, so layout problems are caught before a render."
+      ],
+      "equations": [
+        {
+          "label": "Beat length",
+          "tex": "\\frac{60}{145}\\,\\mathrm{s} \\approx 0.414\\,\\mathrm{s}"
+        }
+      ],
+      "specs": [
+        {
+          "label": "Output",
+          "value": "1280 x 720, 30 fps, 13 s"
+        },
+        {
+          "label": "Tempo",
+          "value": "145 BPM grid"
+        },
+        {
+          "label": "Stack",
+          "value": "Pillow, NumPy, FFmpeg"
+        }
+      ],
+      "run": "python3 kalyxis_teaser.py render MUSIC.mp4 kalyxis-teaser.mp4",
+      "code": {
+        "src": "assets/creative/kalyxis-teaser/kalyxis_teaser.py",
+        "filename": "kalyxis_teaser.py",
+        "language": "python"
+      }
     }
   ]
 }
