@@ -379,6 +379,59 @@
         "filename": "kalyxis_teaser.py",
         "language": "python"
       }
+    },
+    {
+      "id": "glasshouse-promo",
+      "title": "Glasshouse: The Hacker Saw Everything",
+      "desc": "A thirteen second trailer for Glasshouse, the browser game where you hide a password from someone watching your screen. Pure Python and Pillow, glitch type slammed on a 150 BPM beat, with a synthesized F sharp minor score.",
+      "year": 2026,
+      "poster": "assets/creative/glasshouse-promo/poster.webp",
+      "video": "assets/creative/glasshouse-promo/glasshouse-promo.mp4",
+      "width": 1280,
+      "height": 720,
+      "cover": "wide",
+      "tags": [
+        "Python",
+        "Pillow",
+        "NumPy",
+        "Kinetic type",
+        "Synthesis"
+      ],
+      "about": [
+        "film.py is the entire film. Every frame is composed with Pillow and NumPy and piped to FFmpeg for encoding, with no HTML and no browser. The game's own design system, void, bone and the ok and bad tints, is pushed to full signal for the promo, set in Anton and Liberation Mono with glitch slices, scanlines and chromatic offsets.",
+        "The cut tells the premise in one breath: someone is watching your screen, then the tiers of attack climb from a live screen share to malware, to what you save and where, to deepfakes, SIM swaps and rogue extensions. A generator fills the password and never shows it, the screen goes green, and the title lands.",
+        "score.py synthesizes the music in NumPy and SciPy at 150 BPM in F sharp minor: a riser into a silent gap, the drop, a heavier growl bass, hits for the win, a final push and one last hit with a tail. Beat k lands at k x 0.4 seconds, which is exactly 12 frames, so every slam sits on the same grid as the sound."
+      ],
+      "equations": [
+        {
+          "label": "Frames per beat",
+          "tex": "\\frac{60}{150}\\,\\mathrm{s} \\times 30\\,\\mathrm{fps} = 12"
+        }
+      ],
+      "specs": [
+        {
+          "label": "Output",
+          "value": "1280 x 720, 30 fps, 13 s"
+        },
+        {
+          "label": "Tempo",
+          "value": "150 BPM, F sharp minor"
+        },
+        {
+          "label": "Stack",
+          "value": "NumPy, SciPy, Pillow, FFmpeg"
+        },
+        {
+          "label": "Note",
+          "value": "Flashing red and green, glitch effects"
+        }
+      ],
+      "run": "python3 score.py && python3 film.py render glasshouse-promo.mp4",
+      "code": {
+        "src": "assets/creative/glasshouse-promo/film.py",
+        "filename": "film.py",
+        "language": "python"
+      }
     }
   ]
 }
