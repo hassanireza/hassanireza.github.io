@@ -23,13 +23,22 @@
   --accent-dim: rgba(124, 136, 145, 0.13);
   --accent-bright: #c9cfd2;
 
-  /* Gilt — the one warm light, reserved for the home mark and its dial. Each step sits on the
-     same OKLCH lightness rung as a neutral (deep~Ash, base~Fog, light~Bright Silver, peak=Bone),
-     so in greyscale it reads as the silver ramp and never outshines Bone. */
-  --gilt-deep: #7e5d24;
-  --gilt: #c2a052;
-  --gilt-light: #e3cc8d;
-  --gilt-peak: #eee3c2;
+  /* Diamond - the one cold light, reserved for the home mark and its dial. A cut diamond is
+     near-colourless: a cold blue-white body, dark facets beside white flashes (high contrast, not
+     the soft sheen of glass), and a rare fringe of spectral "fire". Body steps sit a little above
+     their neutral's lightness (deep~Fog-, base~Bright Silver-, light~Bone, peak=white) so it
+     always reads as light and never as metal. Peak is the only token allowed to out-shine Bone,
+     and only as a single-frame glint. */
+  --diamond-deep: #5d7f9a;
+  --diamond: #94bcd8;
+  --diamond-light: #cfe6f5;
+  --diamond-peak: #f4fbff;
+
+  /* Fire - dispersion. Glints and one-frame fringes only, never a fill, never text. */
+  --fire-cyan: #6ee8ff;
+  --fire-violet: #b096ff;
+  --fire-rose: #ff96d6;
+  --fire-amber: #ffd68c;
 
   --radius-card: 2px;
   --radius-img: 2px;
