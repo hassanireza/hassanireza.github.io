@@ -52,10 +52,14 @@ export class BrandSystemModel {
     { name: "Ash", hex: "#7f8589", usage: "Tertiary text, labels, eyebrows, timestamps. Lifted from #565f64 to pass WCAG AA." },
     { name: "Oxidized Silver", hex: "#7c8891", usage: "Accent, hover states, active links." },
     { name: "Bright Silver", hex: "#c9cfd2", usage: "Accent peak, rare emphasis only." },
-    { name: "Gilt Deep", hex: "#7e5d24", usage: "Gold hairlines and engraved ticks. Graphics only, never text. Sits on Ash's lightness." },
-    { name: "Gilt", hex: "#c2a052", usage: "The gold body: particles, dial rings, stars. Sits on Fog's lightness." },
-    { name: "Gilt Light", hex: "#e3cc8d", usage: "Lit gold, the active star, the sheen across the name. Sits on Bright Silver's lightness." },
-    { name: "Gilt Peak", hex: "#eee3c2", usage: "Glints only. Matches Bone's lightness, so gold never outshines the one true highlight." },
+    { name: "Diamond Deep", hex: "#5d7f9a", usage: "The dark side of a facet: hairlines, engraved ticks, stone shadow. Graphics only, never text." },
+    { name: "Diamond", hex: "#94bcd8", usage: "The stone body: particles, dial rings, stars. A cold, near-colourless blue-white." },
+    { name: "Diamond Light", hex: "#cfe6f5", usage: "A facet catching the light: the active star, the sheen across the name." },
+    { name: "Diamond Peak", hex: "#f4fbff", usage: "Flashes only. The one token allowed to out-shine Bone, for a single frame." },
+    { name: "Fire Cyan", hex: "#6ee8ff", usage: "Dispersion fringe on the hardest glints. Never a fill, never text." },
+    { name: "Fire Violet", hex: "#b096ff", usage: "Dispersion fringe on the hardest glints. Never a fill, never text." },
+    { name: "Fire Rose", hex: "#ff96d6", usage: "Dispersion fringe on the hardest glints. Never a fill, never text." },
+    { name: "Fire Amber", hex: "#ffd68c", usage: "Dispersion fringe on the hardest glints. Never a fill, never text." },
   ];
 
   static readonly typography: TypeRole[] = [
@@ -167,7 +171,7 @@ export class BrandSystemModel {
         "matte glass",
         "raw linen",
         "oxidized silver",
-        "gold leaf, lit from one side",
+        "a cut diamond, lit from one side",
       ],
     },
     {
@@ -211,13 +215,13 @@ export class BrandSystemModel {
   static readonly discipline: DisciplineEntry = {
     hold: [
       "Let most of the frame stay unreadable void",
-      "One accent family per surface: silver everywhere, Gilt only on the home mark and its dial",
+      "One accent family per surface: silver everywhere, Diamond only on the home mark and its dial",
       "Serif italic display paired with quiet sans body copy",
       "Slow, critically damped reveals on every route change",
       "Full clear space around the Tidal Halo mark, every time",
     ],
     avoid: [
-      "A second accent family on the same surface, or Gilt as flat text or a panel fill",
+      "A second accent family on the same surface, or Diamond as flat text or a panel fill, or fire colours as anything but a glint",
       "Saturated, neon, or warm skin toned palettes",
       "Sharp, bouncy, or elastic motion curves",
       "Dense, high contrast blocks of decoration",
