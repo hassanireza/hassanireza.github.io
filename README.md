@@ -64,7 +64,7 @@ One design language, several distinct experiences, all in one app.
 Every surface across every route draws from a single named system: **Abyssal Liturgy**. Near-monochrome, restrained, one light source per surface; everything else is allowed to stay dark. The full brandbook (palette, type scale, logo marks, motion language, and usage guidance) is published at [hassanireza.github.io/branding](https://hassanireza.github.io/branding); the tokens that implement it in code live in `src/styles/tokens.css`.
 
 <div align="center">
-  <img src="docs/diagrams/palette.svg" alt="Abyssal Liturgy palette: eight cool neutrals and a four-step gilt ramp, each gilt step matched in lightness to a neutral" width="100%" />
+  <img src="docs/diagrams/palette.svg" alt="Abyssal Liturgy palette: eight cool neutrals, a four-step diamond ramp and four fire colours" width="100%" />
 </div>
 
 | Token | Hex | Role |
@@ -77,12 +77,18 @@ Every surface across every route draws from a single named system: **Abyssal Lit
 | Ash | `#7f8589` | Tertiary text, labels, timestamps (lifted from `#565f64` for WCAG AA) |
 | Oxidized Silver | `#7c8891` | Accent, hover and active states |
 | Bright Silver | `#c9cfd2` | Accent peak, rare emphasis only |
-| Gilt Deep | `#7e5d24` | Gold hairlines and engraved ticks; graphics only, never text |
-| Gilt | `#c2a052` | The gold body: home particles, dial rings and stars |
-| Gilt Light | `#e3cc8d` | Lit gold: active star, the sheen across the name |
-| Gilt Peak | `#eee3c2` | Glints only; same lightness as Bone |
+| Diamond Deep | `#5d7f9a` | The dark side of a facet: hairlines, ticks, stone shadow; graphics only, never text |
+| Diamond | `#94bcd8` | The stone body: home particles, dial rings and stars |
+| Diamond Light | `#cfe6f5` | A facet catching the light: active star, the sheen across the name |
+| Diamond Peak | `#f4fbff` | Flashes only; the one token allowed to out-shine Bone, for a single frame |
+| Fire Cyan / Violet / Rose / Amber | `#6ee8ff` `#b096ff` `#ff96d6` `#ffd68c` | Dispersion fringe on the hardest glints; never a fill, never text |
 
-**Gilt** is the one warm light in the system, reserved for the home page's R · H mark and its astrolabe menu. It is the cool silvers' near-complement (hue 78 to 92 against roughly 230 to 240) and shares Bone's hue family, and each step sits on the same OKLCH lightness as a neutral: Deep on Ash, Gilt on Fog, Light on Bright Silver, Peak on Bone. In greyscale it reads as the silver ramp, and it never outshines Bone. Chroma stays low (at most about 0.1) so it stays gold without becoming a saturated colour. Gilt is only ever light (particles, hairlines, a passing sheen), never a flat fill or body text.
+**Diamond** is the one cold light in the system, reserved for the home page's R · H mark and its astrolabe menu. It shares the silvers' hue (about 235 to 245) but is lighter and slightly bluer, so it reads as light through a stone, not as metal. It is deliberately *not* glass. Glass is soft: a green or blue tint, a low refractive index (about 1.5), smooth round highlights. A diamond is near-colourless, hard-edged and high contrast (index about 2.42, so most light is thrown back out): mostly dark, then a facet snaps to near-white. That is modelled directly on the home page:
+
+- **Cut.** Every particle is a six-facet stone, each facet shaded to its own tone, not a smooth bead.
+- **Scintillation.** Stones flash on and off individually with a narrow power-curve pulse, not a soft sine.
+- **Fire.** Diamond disperses light about three times more than glass. Only the hardest flashes grow a thin cyan, violet, rose or amber fringe on an eight-ray glint.
+- **Light, not paint.** Diamond is only ever light (stones, hairlines, a passing sheen), never a flat fill or body text.
 
 Type follows the same restraint: **Cormorant Garamond**, italic, for display; **Jost** for body copy; **JetBrains Mono** for annotation, labels, and anything read as a field note rather than prose. Every route carries its own tab icon, drawn from the same mark system, so the browser tab itself reflects the mood of the page you're on.
 
