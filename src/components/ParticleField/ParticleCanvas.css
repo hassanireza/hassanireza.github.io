@@ -10,7 +10,7 @@
   transition: opacity 0.6s var(--ease-out, ease-out), filter 0.6s var(--ease-out, ease-out);
 }
 
-/* While the menu is open the gold recedes instead of competing with it. */
+/* While the menu is open the diamond recedes instead of competing with it. */
 body.dial-open .particle-canvas {
   opacity: 0.35;
   filter: blur(1.5px);
