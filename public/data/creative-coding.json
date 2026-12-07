@@ -3,6 +3,104 @@
   "blurb": "Motion and image made from code alone. Watch the output, then open the source behind it.",
   "works": [
     {
+      "id": "theory-gambit-promo",
+      "title": "Theory Gambit: Every Move Is a Reply",
+      "desc": "An eighty five second kinetic type promo for Theory Gambit, cut to a 136 BPM track. Every entrance lands on a beat, and the kick and bass of the audio drive the glitch, the mesh and the glow, all drawn frame by frame from code.",
+      "year": 2026,
+      "poster": "assets/creative/theory-gambit-promo/poster.webp",
+      "video": "assets/creative/theory-gambit-promo/theory-gambit-promo.mp4",
+      "width": 1280,
+      "height": 720,
+      "cover": "wide",
+      "tags": [
+        "JavaScript",
+        "Canvas",
+        "Playwright",
+        "Kinetic type",
+        "Motion graphics"
+      ],
+      "about": [
+        "The music is the clock. The track runs 136 BPM, four beats a bar, 48 bars, 192 beats in all, and every entrance, cut and pulse is placed on a beat number. The kick envelope and bass flux measured from the audio drive the chromatic split, the mesh bulge and the glow, so the picture reacts to the actual sound.",
+        "Type is built glyph by glyph: slam, rise, track, scatter, glitch and type modes on a single canvas. The film opens one word per beat on \"Every move is a reply to a mind you can't see\", reveals the mark and the name, counts up 118 theories, then gives six featured theories two bars each, a wall of 32 theories at one per beat, and a finale on hypergames and metagames.",
+        "Each theory gets its own geometric motion graphic computed in code: a prisoner's dilemma matrix, Nash best-reply underlines, a Cournot cobweb, a backward induction tree, a replicator simplex, Shapley values and the site's Bayes formula, plotted. Same brand system as the site, with Cormorant Garamond, Jost and JetBrains Mono. A safe space audit checks text against text, art and margins before any video is made."
+      ],
+      "equations": [
+        {
+          "label": "Beats in the track",
+          "tex": "48\\,\\mathrm{bars} \\times 4 = 192\\,\\mathrm{beats},\\quad 192 \\times \\frac{60}{136}\\,\\mathrm{s} = 84.7\\,\\mathrm{s}"
+        }
+      ],
+      "specs": [
+        {
+          "label": "Output",
+          "value": "1280 x 720, 30 fps, 84.7 s"
+        },
+        {
+          "label": "Tempo",
+          "value": "136 BPM, 48 bars"
+        },
+        {
+          "label": "Stack",
+          "value": "JavaScript, Canvas, Playwright, FFmpeg"
+        }
+      ],
+      "run": "python render.py --video out/theory-gambit-promo.mp4 --chunks 2",
+      "code": {
+        "src": "assets/creative/theory-gambit-promo/js/scenes.js",
+        "filename": "scenes.js",
+        "language": "javascript"
+      }
+    },
+    {
+      "id": "pyxis-promo",
+      "title": "Pyxis: Run Locally. Think Freely.",
+      "desc": "A ten second 180 BPM promo for Pyxis, the local Python notebook and Markdown workspace. The app's own design system and components, animated from HTML and cut to a score synthesized in code.",
+      "year": 2026,
+      "poster": "assets/creative/pyxis-promo/poster.webp",
+      "video": "assets/creative/pyxis-promo/pyxis-promo.mp4",
+      "width": 1280,
+      "height": 720,
+      "cover": "wide",
+      "tags": [
+        "HTML",
+        "CSS",
+        "Playwright",
+        "Python",
+        "Synthesis"
+      ],
+      "about": [
+        "Everything on screen is Pyxis. The design tokens, base and app stylesheets are used untouched, and the notebook, Markdown editor and logo are rebuilt from the app's real component markup. The promo is a single HTML page that a script seeks to each frame, so every frame is deterministic.",
+        "One timeline file feeds both picture and sound. The score is synthesized in Python at 180 BPM, shaped from a spectral and groove analysis of a reference track but not sampled from it: four on the floor, off-beat hats and a stab on the last sixteenth. Ten frames to the beat means every hit lands on a frame.",
+        "A safe space audit renders the page and checks the margins, text collisions, contrast and reading time before any video is made."
+      ],
+      "equations": [
+        {
+          "label": "Frames per beat",
+          "tex": "\\frac{60}{180}\\,\\mathrm{s} \\times 30\\,\\mathrm{fps} = 10"
+        }
+      ],
+      "specs": [
+        {
+          "label": "Output",
+          "value": "1280 x 720, 30 fps, 10 s"
+        },
+        {
+          "label": "Tempo",
+          "value": "180 BPM, 10 frames per beat"
+        },
+        {
+          "label": "Stack",
+          "value": "HTML, CSS, Playwright, NumPy, SciPy, FFmpeg"
+        }
+      ],
+      "run": "python score.py && python build.py && python render.py --video pyxis-promo.mp4 --audio out/pyxis_score.wav",
+      "code": {
+        "src": "assets/creative/pyxis-promo/promo.src.html",
+        "filename": "promo.src.html",
+        "language": "html"
+      }
+    },
+    {
       "id": "noctiluca-promo",
       "title": "Noctiluca: The Dive",
       "desc": "A thirty three second rave trailer for Noctiluca. Matrix-style code rain, a difficulty ladder from print(\"hello\") to N-Queens, and a psytrance score synthesized in code.",
