@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Pyxis promo</title>
+<style>
+/*__FONTS__*/
+/*__PYXIS_CSS__*/
+</style>
+<style>
+/* ===================================================================== promo layer
+   Everything below uses ONLY Pyxis tokens (--bg, --text, --star, --font-*, --radius 2px, 1px hairlines).
+   Safe area: 64 px left/right, 48 px top/bottom (5 % / 6.7 %).  Gold (--star) is emphasis only, as in the app. */
+html, body { width: 1280px; height: 720px; margin: 0; overflow: hidden; background: var(--bg); }
+#stage { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; overflow: hidden; background: var(--bg); }
+#bg { position: absolute; inset: 0; }
+.scene { position: absolute; inset: 0; display: none; }
+
+/* ---- kinetic type */
+.hl { position: absolute; left: 64px; margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 400;
+      color: var(--text); line-height: 1.08; letter-spacing: -.012em; text-shadow: 0 0 44px rgba(232,228,216,.07); }
+.hl .ln { display: block; white-space: nowrap; margin-bottom: .14em; }
+.hl .w { display: inline-block; transform-origin: 0 100%; padding-right: .06em; }
+.gold { color: var(--star); text-shadow: 0 0 36px var(--star-dim); }
+.lbl { position: absolute; font-family: var(--font-mono); font-size: 19px; font-weight: 400; letter-spacing: .14em; text-transform: uppercase;
+       color: var(--text-2); white-space: nowrap; }
+.lbl.gold { color: var(--star); }
+.body-l { font-family: var(--font-body); font-weight: 400; color: var(--text); }
+
+/* ---- windows: real Pyxis chrome, scaled as one piece */
+.win { position: absolute; width: 580px; transform-origin: 0 0; background: var(--bg); border: 1px solid var(--border-hover);
+       border-radius: var(--radius); overflow: hidden; box-shadow: 0 30px 90px rgba(0,0,0,.65), 0 0 0 1px rgba(0,0,0,.5); }
+.win .appbar-wide-only { display: block; flex: none; }
+.win.narrow .appbar-wide-only { display: none; }
+.win.wide .code-cell { display: grid; grid-template-columns: 1.15fr 1fr; grid-template-rows: auto 1fr; }
+.win.wide .code-cell .cell-head { grid-column: 1 / -1; }
+.win.wide .code-cell .cell-editor { grid-column: 1; border-right: 1px solid var(--border); }
+.win.wide .code-cell .cell-output-pane { grid-column: 2; border-top: 0; }
+.win.wide .notebook-view { padding: 16px 18px 18px; }
+.win .appbar { gap: 10px; padding-left: 16px; padding-right: 12px; }
+.win .title-field { max-width: 420px; }
+.win .title-input { pointer-events: none; line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.win .markdown-body { padding: 26px 34px 30px; min-height: 0 !important; background: var(--bg-2); }
+.win .write-surface, .win .preview-surface { min-height: 0; }
+.win .subbar { display: flex; justify-content: center; }
+.win .subbar .segmented { max-width: 460px; }
+.win .format-toolbar { justify-content: center; }
+.win .previewer-body { padding: 14px 14px 16px; max-width: none; background: var(--bg); }
+.win .notebook-view { padding: 14px 14px 16px; gap: 12px; }
+.win .cm-editor { min-height: 88px; }
+.pane { position: absolute; left: 0; right: 0; top: 56px; }
+.pane-wrap { position: relative; }
+
+/* CodeMirror look-alike (the app's editorTheme.ts, as plain CSS) */
+.cm-editor { background: transparent; color: var(--text); font-size: 14px; }
+.cm-scroller { display: flex; font-family: var(--font-mono); line-height: 1.65; }
+.cm-gutters { color: var(--text-4); padding: 10px 0; }
+.cm-gutters div { padding: 0 8px 0 10px; min-width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
+.cm-content { padding: 10px 0; white-space: pre; flex: 1; caret-color: var(--star); }
+.cm-line { padding: 0 14px 0 4px; min-height: 1.65em; }
+.cm-cursor { display: inline-block; width: 2px; height: 1.25em; margin: 0 -2px 0 0; vertical-align: -0.22em; background: var(--star); }
+.k { color: var(--syn-keyword); } .f { color: var(--syn-function); } .n { color: var(--syn-number); } .o { color: var(--syn-operator); }
+.p { color: var(--syn-punct); } .s { color: var(--syn-string); } .c { color: var(--syn-comment); font-style: italic; }
+.md-h { color: var(--text); font-weight: 600; } .md-m { color: var(--syn-meta); }
+.btn-run.press, .btn.press { background: var(--star-strong); }
+.icon-btn svg, .btn svg, .menu-icon svg, .format-btn svg, .segmented svg, .tabbar svg { display: block; }
+.fmt-on { color: var(--star); background: var(--star-dim); }
+.win .markdown-body strong { font-weight: 700; }
+
+/* ---- cards / rows used in art zones */
+.card { position: absolute; background: var(--bg-2); border: 1px solid var(--border-hover); border-radius: var(--radius); }
+.card .eyebrow { font-size: 19px; letter-spacing: .14em; }
+.sheetbox { position: absolute; background: var(--bg-3); border: 1px solid var(--border-hover); border-radius: var(--radius); transform-origin: 0 0;
+            box-shadow: 0 30px 90px rgba(0,0,0,.6); overflow: hidden; }
+.sheetbox .menu-section { padding: 12px 14px 10px; }
+.row { position: absolute; display: flex; align-items: center; gap: 22px; background: var(--bg-2); border: 1px solid var(--border-hover);
+       border-radius: var(--radius); height: 92px; padding: 0 24px 0 18px; }
+.row img { width: 56px; height: 56px; display: block; }
+.row .t { font-family: var(--font-body); font-size: 31px; font-weight: 400; color: var(--text); letter-spacing: .01em; white-space: nowrap; }
+.row .ok { margin-left: auto; color: var(--success); display: flex; }
+.pill { position: absolute; display: inline-flex; align-items: center; gap: 14px; height: 60px; padding: 0 30px; border: 1px solid var(--star-line); border-radius: 30px;
+        background: var(--star-dim); color: var(--star); font-family: var(--font-mono); font-size: 22px; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
+#sweep { position: absolute; top: 0; bottom: 0; width: 2px; left: -10px; background: var(--accent-bright); opacity: 0; pointer-events: none;
+         box-shadow: 0 0 60px 16px rgba(205,211,216,.22); }
+.logo { position: absolute; mix-blend-mode: screen; display: block; }
+.wm { position: absolute; left: 0; right: 0; text-align: center; font-family: var(--font-display); font-style: italic; color: var(--text); line-height: 1; white-space: nowrap; text-shadow: 0 0 50px rgba(232,228,216,.1); }
+.wm span { display: inline-block; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="bg" width="1280" height="720"></canvas>
+
+  <!-- 0 · logo -->
+  <section class="scene" id="s_logo">
+    <img class="logo" data-aud="art" data-g="logo" data-in="logo" data-fx="logo" data-dur="9" src="assets/logo-512.png" style="left:490px;top:70px;width:300px;height:300px">
+    <div class="wm" style="top:392px;font-size:168px" data-g="wm">
+      <span data-aud="text" data-g="wmk" data-in="wm0" data-dy="70">P</span><span data-aud="text" data-g="wmk" data-in="wm1" data-dy="70">y</span><span data-aud="text" data-g="wmk" data-in="wm2" data-dy="70">x</span><span data-aud="text" data-g="wmk" data-in="wm3" data-dy="70">i</span><span data-aud="text" data-g="wmk" data-in="wm4" data-dy="70">s</span>
+    </div>
+  </section>
+
+  <!-- 1 · two tools -->
+  <section class="scene" id="s_tools">
+    <h1 class="hl" style="top:176px;font-size:184px">
+      <span class="ln"><span class="w" data-aud="text" data-g="t1" data-in="tools_a" data-dy="80">Two</span></span>
+      <span class="ln"><span class="w gold" data-aud="text" data-g="t2" data-in="tools_b" data-dy="80">tools.</span></span>
+    </h1>
+    <div class="card" data-aud="art" data-g="c1" data-in="card1" data-dx="90" data-dy="0" style="left:700px;top:120px;width:516px;height:228px;padding:30px 34px">
+      <div style="display:flex;align-items:center;gap:16px;color:var(--star)"><span id="ic_nb"></span><span class="eyebrow" style="color:var(--star)">Notebook</span></div>
+      <div class="body-l" style="font-size:50px;margin-top:26px;font-weight:300;letter-spacing:.005em">Run Python.</div>
+      <div class="eyebrow" style="position:absolute;right:30px;top:36px;color:var(--text-3)">01</div>
+    </div>
+    <div class="card" data-aud="art" data-g="c2" data-in="card2" data-dx="90" data-dy="0" style="left:700px;top:372px;width:516px;height:228px;padding:30px 34px">
+      <div style="display:flex;align-items:center;gap:16px;color:var(--star)"><span id="ic_wr"></span><span class="eyebrow" style="color:var(--star)">Writer</span></div>
+      <div class="body-l" style="font-size:50px;margin-top:26px;font-weight:300;letter-spacing:.005em">Write Markdown.</div>
+      <div class="eyebrow" style="position:absolute;right:30px;top:36px;color:var(--text-3)">02</div>
+    </div>
+  </section>
+
+  <!-- 2 · one page -->
+  <section class="scene" id="s_page">
+    <h1 class="hl" style="top:176px;font-size:184px">
+      <span class="ln"><span class="w" data-aud="text" data-g="p1" data-in="page_a" data-dy="80">One</span></span>
+      <span class="ln"><span class="w gold" data-aud="text" data-g="p2" data-in="page_b" data-dy="80">page.</span></span>
+    </h1>
+    <div class="win" id="win_page" data-aud="art" data-g="wp" data-in="page_a" data-dx="60" data-dy="0" style="left:560px;top:128px;width:580px;height:372px;transform:scale(1.13)"></div>
+  </section>
+
+  <!-- 3 · zero servers -->
+  <section class="scene" id="s_servers">
+    <h1 class="hl" style="top:176px;font-size:168px">
+      <span class="ln"><span class="w" data-aud="text" data-g="z1" data-in="srv_a" data-dy="80">Zero</span></span>
+      <span class="ln"><span class="w gold" data-aud="text" data-g="z2" data-in="srv_b" data-dy="80">servers.</span></span>
+    </h1>
+    <div class="row" data-aud="art" data-g="r1" data-in="chk1" data-dx="80" style="left:700px;top:132px;width:516px">
+      <img src="assets/offline.svg" alt=""><span class="t" data-aud="text" data-g="r1t">No account</span>
+      <span class="ok" id="ok1"></span></div>
+    <div class="row" data-aud="art" data-g="r2" data-in="chk2" data-dx="80" style="left:700px;top:314px;width:516px">
+      <img src="assets/kernel.svg" alt=""><span class="t" data-aud="text" data-g="r2t">On-device Python</span>
+      <span class="ok" id="ok2"></span></div>
+    <div class="row" data-aud="art" data-g="r3" data-in="chk3" data-dx="80" style="left:700px;top:496px;width:516px">
+      <img src="assets/autosave.svg" alt=""><span class="t" data-aud="text" data-g="r3t">Autosaves locally</span>
+      <span class="ok" id="ok3"></span></div>
+  </section>
+
+  <!-- 4 · real python in your browser -->
+  <section class="scene" id="s_python">
+    <h1 class="hl" id="hl_pa" style="top:56px;font-size:156px">
+      <span class="ln"><span class="w" data-aud="text" data-g="y1" data-in="py_a" data-out="py_c-3" data-dy="70">Real</span> <span class="w gold" data-aud="text" data-g="y2" data-in="py_b" data-out="py_c-3" data-dy="70">Python.</span></span>
+    </h1>
+    <h1 class="hl" id="hl_pb" style="top:56px;font-size:156px">
+      <span class="ln"><span class="w" data-aud="text" data-g="y3" data-in="py_c" data-dy="70">In your</span> <span class="w gold" data-aud="text" data-g="y4" data-in="py_d" data-dy="70">browser.</span></span>
+    </h1>
+    <div class="lbl" data-aud="text" data-g="y5" data-in="py_b+4" style="left:68px;top:240px">CPython · compiled to WebAssembly</div>
+    <div class="win wide" id="win_py" data-aud="art" data-g="wy" data-in="py_a" data-dy="60" style="left:64px;top:300px;width:864px;transform:scale(1.3333)"></div>
+  </section>
+
+  <!-- 5 · markdown without the syntax -->
+  <section class="scene" id="s_writer">
+    <h1 class="hl" style="top:150px;font-size:110px">
+      <span class="ln"><span class="w" data-aud="text" data-g="m1" data-in="wr_a" data-dy="70">Markdown</span></span>
+    </h1>
+    <h1 class="hl" style="top:288px;font-size:84px">
+      <span class="ln"><span class="w" data-aud="text" data-g="m2" data-in="wr_b" data-dy="60">without</span></span>
+      <span class="ln"><span class="w" data-aud="text" data-g="m3" data-in="wr_b+3" data-dy="60">the <span class="gold">syntax.</span></span></span>
+    </h1>
+    <div class="win narrow" id="win_wr" data-aud="art" data-g="ww" data-in="wr_a" data-dx="70" style="left:552px;top:118px;transform:scale(1.14)"></div>
+  </section>
+
+  <!-- 6 · leaves in any format -->
+  <section class="scene" id="s_formats">
+    <h1 class="hl" style="top:150px;font-size:116px">
+      <span class="ln"><span class="w" data-aud="text" data-g="f1" data-in="fm_a" data-dy="70">Leaves in</span></span>
+      <span class="ln"><span class="w gold" data-aud="text" data-g="f2" data-in="fm_b" data-dy="70">any format.</span></span>
+    </h1>
+    <div class="sheetbox" id="sheet" data-aud="art" data-g="sh" data-in="fm_a" data-dx="70" style="left:640px;top:96px;width:480px;transform:scale(1.2)"></div>
+  </section>
+
+  <!-- 7 · end card -->
+  <section class="scene" id="s_end">
+    <img class="logo" data-aud="art" data-g="elogo" data-in="end" data-fx="logo" data-dur="9" src="assets/logo-512.png" style="left:540px;top:76px;width:200px;height:200px">
+    <div class="wm" style="top:292px;font-size:104px" data-g="ewm"><span data-aud="text" data-g="ew" data-in="end+3" data-dy="50">Pyxis</span></div>
+    <div class="wm" style="top:424px;font-size:60px;font-style:italic">
+      <span data-aud="text" data-g="e1" data-in="tag1" data-dy="40">Run locally.</span>&nbsp;<span data-aud="text" data-g="e2" data-in="tag2" data-dy="40" class="gold">Think freely.</span>
+    </div>
+    <div class="lbl" style="left:0;right:0;text-align:center;top:526px"><span data-aud="text" data-g="e3" data-in="end+8" style="display:inline-block;font-size:20px;color:var(--text-2)">Python Notebook / Markdown Workspace</span></div>
+  </section>
+
+  <div id="sweep"></div>
+</div>
+
+<script>
+/*__TL__*/
+const C = TL.cues, N = TL.n, FPS = TL.fps;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const eo = t => 1 - Math.pow(1 - t, 3);
+const eob = (t, s = 1.7) => 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2);
+const $ = s => document.querySelector(s);
+
+/* ---------------------------------------------------------------- icons (lucide paths, stroke 1.5, as the app uses)  */
+const IC = {
+  play: '<polygon points="6 3 20 12 6 21 6 3" fill="currentColor"/>',
+  zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  down: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+  pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+  braces: '<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>',
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  bold: '<path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/>',
+  italic: '<line x1="19" x2="10" y1="4" y2="4"/><line x1="14" x2="5" y1="20" y2="20"/><line x1="15" x2="9" y1="4" y2="20"/>',
+  head: '<path d="M6 12h12"/><path d="M6 20V4"/><path d="M18 20V4"/>',
+  list: '<line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+};
+const ic = (n, size = 20, sw = 1.5) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+$('#ic_nb').innerHTML = ic('book', 40, 1.4); $('#ic_wr').innerHTML = ic('file', 40, 1.4);
+['ok1', 'ok2', 'ok3'].forEach(i => $('#' + i).innerHTML = ic('check', 32, 1.6));
+
+/* ---------------------------------------------------------------- real UI builders (markup mirrors src/components/*) */
+const LOGO = '<img src="assets/logo-512.png" width="30" height="30" style="mix-blend-mode:screen;display:block" alt="">';
+function appbar({ title, status = 'idle', statusText = 'Kernel ready', seg = null, btn = 'Run all' }) {
+  return `<header class="appbar"><div class="appbar-brand">${LOGO}</div>
+    ${seg ? `<div class="appbar-wide-only">${seg}</div>` : ''}
+    <div class="title-field"><div class="title-input">${title}</div><div class="title-sub"><span class="kernel-status ${status}"><span class="dot"></span>${statusText}</span></div></div>
+    <div class="appbar-actions"><button class="btn btn-primary">${ic('play', 15, 1.6)}<span class="label">${btn}</span></button><button class="icon-btn">${ic('more', 20)}</button></div></header>`;
+}
+const segInline = active => `<div class="segmented segmented-inline">
+  <button class="${active === 'nb' ? 'is-active' : ''}">${ic('book', 16, 1.5)}Notebook</button>
+  <button class="${active === 'wr' ? 'is-active' : ''}">${ic('file', 16, 1.5)}Writer</button></div>`;
+
+/* code: tokens carry a class; `chars` = how many characters are typed so far */
+const CODE = [
+  [['k', 'import'], ['', ' numpy '], ['k', 'as'], ['', ' np']],
+  [['', 'x '], ['o', '='], ['', ' np'], ['p', '.'], ['f', 'linspace'], ['p', '('], ['n', '0'], ['p', ', '], ['n', '6.28'], ['p', ', '], ['n', '@'], ['p', ')']],
+  [['f', 'print'], ['p', '('], ['', 'np'], ['p', '.'], ['f', 'sin'], ['p', '('], ['', 'x'], ['p', ').'], ['f', 'round'], ['p', '('], ['n', '2'], ['p', '))']],
+];
+function codeHTML(chars, edit, caret) {
+  const lines = CODE.map(ln => ln.map(([c, t]) => [c, t === '@' ? edit : t]));
+  let left = chars, out = '';
+  const lens = lines.map(ln => ln.reduce((n, [c, t]) => n + t.length, 0));
+  let caretLine = lens.length - 1, acc = 0;
+  for (let i = 0; i < lens.length; i++) { acc += lens[i] + 1; if (chars < acc) { caretLine = i; break; } }
+  lines.forEach((ln, i) => {
+    let html = '';
+    for (const [c, t] of ln) { if (left <= 0) break; const seg = t.slice(0, left); left -= seg.length; html += c ? `<span class="${c}">${seg}</span>` : seg; }
+    left -= 1;
+    out += `<div class="cm-line">${html}${(caret && i === caretLine) ? '<span class="cm-cursor"></span>' : ''}</div>`;
+  });
+  return out;
+}
+const CODE_LEN = CODE.map(l => l.map(([c, t]) => (t === '@' ? 1 : t.length)).reduce((a, b) => a + b, 0)).reduce((a, b) => a + b + 1, 0) - 1;
+
+function cellHTML(s) {   // s: {chars, edit, caret, prompt, running, out, dur, live, press}
+  const outPane = (s.running || s.out) ? `<div class="cell-pane cell-output-pane"><div class="pane-head"><span class="status-dot ${s.running ? 'running' : 'done'}"></span><span class="eyebrow">Output</span>${s.dur && !s.running ? `<span class="duration">${s.dur}</span>` : ''}</div>
+      <div class="output-scroll">${s.running ? '<div class="running-indicator">Running…</div>' : `<div class="cell-output"><pre class="output-block stream stdout">${s.out}</pre></div>`}</div></div>` : '';
+  return `<article class="cell code-cell is-active"><header class="cell-head"><span class="cell-num">01</span><span class="prompt-chip">In [${s.prompt}]</span><span class="cell-spacer"></span>
+      <button class="icon-btn ${s.live ? 'is-active' : ''}">${ic('zap', 18)}</button>
+      <button class="btn btn-run ${s.press ? 'press' : ''}">${ic('play', 14, 1.6)}<span class="label">Run</span></button><button class="icon-btn">${ic('more', 20)}</button></header>
+    <div class="cell-pane cell-editor"><div class="cm-editor"><div class="cm-scroller"><div class="cm-gutters"><div>1</div><div>2</div><div>3</div></div><div class="cm-content">${codeHTML(s.chars, s.edit, s.caret)}</div></div></div></div>${outPane}</article>`;
+}
+const OUT1 = '[ 0.  1.  0. -1. -0.]';
+const OUT2 = '[ 0.    0.87  0.87  0.   -0.87 -0.87 -0.  ]';
+const mdCell = `<article class="cell"><div class="cell-markdown markdown-body" style="background:transparent"><h3 style="margin:0">Sine wave</h3><p>Five points around a full turn.</p></div></article>`;
+
+const FMT = (on) => `<div class="format-toolbar"><div class="format-group"><button class="format-btn">${ic('head', 20)}</button><button class="format-btn ${on ? 'is-active' : ''}">${ic('bold', 20)}</button><button class="format-btn">${ic('italic', 20)}</button></div><span class="format-sep"></span><div class="format-group"><button class="format-btn">${ic('list', 20)}</button><button class="format-btn">${ic('link', 20)}</button></div></div>`;
+const segW = a => `<div class="subbar"><div class="segmented">${[['write', 'pencil', 'Write'], ['markdown', 'braces', 'Markdown'], ['preview', 'eye', 'Preview']].map(([k, i, l]) => `<button class="${a === k ? 'is-active' : ''}">${ic(i, 16)}${l}</button>`).join('')}</div></div>`;
+function writerHTML(s) {  // s: {view:'write'|'markdown', bold, caret}
+  const body = s.view === 'write'
+    ? `<div class="write-surface"><div class="markdown-body"><h1>Field notes</h1><p>Click ${s.bold ? '<strong>Bold</strong>' : 'Bold'} and the text turns bold.${s.caret ? '<span class="cm-cursor" style="margin-left:2px"></span>' : ''}</p><ul style="margin:.85em 0 0;padding-left:1.3em"><li>No syntax to remember</li></ul></div></div>`
+    : `<div class="markdown-source-wrap" style="background:var(--bg-2);border:1px solid var(--border);border-radius:2px"><div class="cm-editor" style="min-height:0"><div class="cm-scroller"><div class="cm-gutters"><div>1</div><div>2</div><div>3</div><div>4</div></div><div class="cm-content"><div class="cm-line"><span class="md-h"># Field notes</span></div><div class="cm-line"> </div><div class="cm-line">Click <span class="md-m">**</span><span class="md-h">Bold</span><span class="md-m">**</span> and the text turns bold.</div><div class="cm-line">- No syntax to remember</div></div></div></div></div>`;
+  return `${appbar({ title: 'Field notes', statusText: 'Saved locally', btn: 'Export' })}${segW(s.view)}${FMT(s.bold)}<div class="previewer-body">${body}</div>`;
+}
+function sheetHTML(n) {
+  const rows = [['Export Jupyter notebook', '.ipynb'], ['Export Python script', '.py'], ['Export Markdown', '.md'], ['Export Web page', '.html'], ['Export Raw state', '.json']];
+  return `<div class="sheet-head" style="padding:16px 18px 12px;border-bottom:1px solid var(--border)"><h2 style="font-family:var(--font-display);font-style:italic;font-weight:500;font-size:26px;letter-spacing:.01em">Files</h2></div>
+   <div class="menu-section" style="padding:6px 8px 8px">${rows.map(([l, h], i) => `<button class="menu-item" data-row="${i}" style="width:100%"><span class="menu-icon">${ic('down', 19, 1.4)}</span><span class="menu-text"><span>${l}</span><small style="font-family:var(--font-mono);color:var(--star);letter-spacing:.06em;font-size:13px">${h}</small></span></button>`).join('')}</div>`;
+}
+
+/* ---------------------------------------------------------------- scene state (all pure functions of the frame)  */
+function pyState(f) {
+  const t0 = TL.type[0], t1 = TL.type[1];
+  const chars = Math.round(CODE_LEN * eo(clamp((f - t0) / (t1 - t0))));
+  const run1 = C.run, out1 = C.out, live = C.live, ed = C.edit, out2 = C.out2;
+  const s = { chars, edit: f >= ed ? '7' : '5', caret: f >= t0 - 2 && f < C.run + 1 ? (f % 6 < 4) : (f >= live && f < out2 ? f % 6 < 4 : false),
+    prompt: ' ', running: false, out: null, dur: '', live: f >= live, press: f >= run1 && f < run1 + 3 };
+  if (f >= run1 && f < out1) { s.running = true; s.prompt = '*'; }
+  if (f >= out1) { s.prompt = '1'; s.out = OUT1; s.dur = '0.04s'; }
+  if (f >= out2 - 2 && f < out2) { s.running = true; s.prompt = '*'; s.out = null; }
+  if (f >= out2) { s.prompt = '2'; s.out = OUT2; s.dur = '0.03s'; }
+  if (f < t0) s.chars = 0;
+  return s;
+}
+function pageState(f) {                         // 'one page': the mode switch flips between the two tools
+  return f >= C.toggle2 ? 'nb' : (f >= C.toggle1 ? 'wr' : 'nb');
+}
+function wrState(f) {
+  return { view: f >= C.view ? 'markdown' : 'write', bold: f >= C.bold && f < C.view + 99, caret: f >= C.wr_b && f < C.view && (f % 6 < 4) };
+}
+
+function updateWindows(f) {
+  if (f >= TL.scenes.page[0] && f < TL.scenes.page[1]) {
+    const a = pageState(f);
+    const nb = `${appbar({ title: 'Untitled Notebook', seg: segInline('nb') })}<div class="notebook-view">${mdCell}${cellHTML({ chars: CODE_LEN, edit: '5', caret: false, prompt: '1', out: OUT1, dur: '0.04s', live: false, press: false })}</div>`;
+    const wr = `${appbar({ title: 'Field notes', seg: segInline('wr'), statusText: 'Saved locally', btn: 'Export' })}${segW('write').replace('class="subbar"', 'class="subbar" style="display:none"')}<div class="previewer-body"><div class="write-surface"><div class="markdown-body"><h1>Field notes</h1><p>Click <strong>Bold</strong> and the text turns bold.</p><ul style="margin:.85em 0 0;padding-left:1.3em"><li>No syntax to remember</li></ul><p>Write, Markdown and Preview stay in sync.</p></div></div></div>`;
+    const html = a === 'nb' ? nb : wr;
+    const w = $('#win_page');
+    if (w.dataset.k !== a) { w.innerHTML = html; w.dataset.k = a; }
+  }
+  if (f >= TL.scenes.python[0] && f < TL.scenes.python[1]) {
+    const s = pyState(f), key = JSON.stringify(s);
+    const w = $('#win_py');
+    if (w.dataset.k !== key) { w.innerHTML = appbar({ title: 'Untitled Notebook', statusText: s.running ? 'Running' : 'Kernel ready', status: s.running ? 'busy' : 'idle' }) + `<div class="notebook-view">${cellHTML(s)}</div>`; w.dataset.k = key; }
+  }
+  if (f >= TL.scenes.writer[0] && f < TL.scenes.writer[1]) {
+    const s = wrState(f), key = JSON.stringify(s);
+    const w = $('#win_wr');
+    if (w.dataset.k !== key) { w.innerHTML = writerHTML(s); w.dataset.k = key; }
+  }
+  if (f >= TL.scenes.formats[0] && f < TL.scenes.formats[1]) {
+    const sh = $('#sheet');
+    if (!sh.dataset.k) { sh.innerHTML = sheetHTML(); sh.dataset.k = 1; }
+    sh.querySelectorAll('.menu-item').forEach((el, i) => {
+      const st = C['row' + i], p = clamp((f - st) / 5);
+      el.style.opacity = f < st ? 0 : clamp(p * 3);
+      el.style.transform = `translateX(${(1 - eob(p, 1.5)) * 60}px)`;
+      el.style.background = (f >= st && f < st + 4) ? 'var(--bg-selected)' : 'transparent';
+    });
+  }
+}
+
+/* ---------------------------------------------------------------- generic enter / exit animation registry */
+const num = (s, scene) => {
+  const m = /^([a-z0-9_]+)([+-]\d+)?$/.exec(s); return C[m[1]] + (m[2] ? parseInt(m[2]) : 0);
+};
+const ANIMS = [];
+document.querySelectorAll('.scene').forEach(sc => {
+  const name = sc.id.slice(2), [s0, s1] = TL.scenes[name];
+  sc.querySelectorAll('[data-in]').forEach(el => {
+    const a = { el, name, start: num(el.dataset.in), dur: +(el.dataset.dur || 5), dy: +(el.dataset.dy || 0), dx: +(el.dataset.dx || 0), fx: el.dataset.fx || '',
+      out: name === 'end' ? null : (el.dataset.out ? num(el.dataset.out) : s1 - 3) };
+    ANIMS.push(a);
+  });
+});
+function updateAnim(a, f) {
+  const el = a.el, p = clamp((f - a.start + 1) / a.dur);
+  let op = 0, tx = 0, ty = 0, sc = 1, bl = 0, br = 1;
+  if (f >= a.start) {
+    const e = a.fx === 'logo' ? eob(p, 2.2) : eob(p, 1.6);
+    op = clamp(p * 3); ty = (1 - e) * a.dy; tx = (1 - e) * a.dx; bl = (1 - p) * 5;
+    if (a.fx === 'logo') { sc = 0.55 + 0.45 * e; ty = 0; tx = 0; bl = 0; br = 1 + 1.6 * (1 - p); }
+  }
+  if (a.out !== null && f >= a.out) { const q = clamp((f - a.out) / 3); op *= 1 - q; ty -= q * 14; bl += q * 4; }
+  el.style.opacity = op;
+  const base = el.dataset.scale ? el.dataset.scale : '';
+  el.style.transform = `${el.dataset.basetf || ''} translate(${tx}px,${ty}px) scale(${sc})`;
+  el.style.filter = (bl > 0.3 || br > 1.01) ? `${bl > 0.3 ? `blur(${bl.toFixed(1)}px)` : ''} ${br > 1.01 ? `brightness(${br.toFixed(2)})` : ''}` : 'none';
+  el.dataset.st = op < 0.02 ? 'hidden' : ((p >= 1 && (a.out === null || f < a.out)) ? 'in' : 'moving');
+}
+/* windows keep their CSS scale(): fold it into the animated transform */
+document.querySelectorAll('.win, .sheetbox').forEach(el => { const m = /scale\(([\d.]+)\)/.exec(el.style.transform); if (m) { el.dataset.basetf = `scale(${m[1]})`; el.style.transform = ''; } });
+
+/* ---------------------------------------------------------------- background: void, stars, compass rings, kick ripples  */
+const cv = $('#bg'), cx = cv.getContext('2d');
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+const rnd = mulberry(7), STARS = Array.from({ length: 110 }, () => ({ x: rnd() * 1280, y: rnd() * 720, r: 0.4 + rnd() * 1.1, ph: rnd() * 6.28, sp: 0.1 + rnd() * 0.25, a: 0.12 + rnd() * 0.35 }));
+function star4(x, y, r, a, col) {
+  cx.save(); cx.translate(x, y); cx.globalAlpha = a; cx.fillStyle = col; cx.beginPath();
+  for (let i = 0; i < 8; i++) { const ang = i * Math.PI / 4, rr = i % 2 ? r * 0.16 : r; cx.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr); }
+  cx.closePath(); cx.fill(); cx.restore();
+}
+function drawBG(f) {
+  const g = cx.createRadialGradient(640, 330, 40, 640, 360, 820); g.addColorStop(0, '#10131a'); g.addColorStop(0.55, '#0a0c10'); g.addColorStop(1, '#08090c');
+  cx.globalAlpha = 1; cx.fillStyle = g; cx.fillRect(0, 0, 1280, 720);
+  for (const s of STARS) { cx.globalAlpha = s.a * (0.55 + 0.45 * Math.sin(f * s.sp + s.ph)); cx.fillStyle = '#cdd3d8'; cx.beginPath(); cx.arc(s.x, s.y, s.r, 0, 6.283); cx.fill(); }
+  // compass rings, slowly turning (the logo's orbit)
+  cx.save(); cx.translate(640, 360); cx.rotate(f * 0.0016); cx.strokeStyle = '#cdd3d8'; cx.lineWidth = 1;
+  [330, 470, 640].forEach((r, i) => { cx.globalAlpha = 0.055 - i * 0.012; cx.beginPath(); cx.arc(0, 0, r, 0, 6.283); cx.stroke(); });
+  for (let i = 0; i < 4; i++) { cx.rotate(Math.PI / 2); star4(330, 0, 9, 0.22, '#cdd3d8'); star4(470, 0, 6, 0.14, '#cdd3d8'); }
+  cx.restore();
+  // kick ripples (every beat)
+  for (let k = Math.floor(f / TL.fpb); k >= Math.max(0, Math.floor(f / TL.fpb) - 2); k--) {
+    const age = f - k * TL.fpb; if (age < 0 || age > 22) continue;
+    cx.globalAlpha = 0.11 * (1 - age / 22); cx.strokeStyle = (k % 4 === 0) ? '#d6c38f' : '#cdd3d8'; cx.lineWidth = 1.2;
+    cx.beginPath(); cx.arc(640, 360, 120 + age * 34, 0, 6.283); cx.stroke();
+  }
+  // impact bloom on scene starts
+  for (const [n, [s0]] of Object.entries(TL.scenes)) {
+    const a = f - s0; if (a < 0 || a > 8) continue;
+    const gg = cx.createRadialGradient(640, 360, 0, 640, 360, 700); gg.addColorStop(0, `rgba(205,211,216,${0.10 * (1 - a / 8)})`); gg.addColorStop(1, 'rgba(205,211,216,0)');
+    cx.globalAlpha = 1; cx.fillStyle = gg; cx.fillRect(0, 0, 1280, 720);
+  }
+  cx.globalAlpha = 1;
+}
+function updateSweep(f) {
+  let x = -20, op = 0;
+  for (const [n, [s0]] of Object.entries(TL.scenes)) { if (s0 === 0) continue; const p = (f - s0) / 7; if (p >= 0 && p <= 1) { x = 1300 * eo(p) - 10; op = 0.9 * (1 - p * p); } }
+  const sw = $('#sweep'); sw.style.left = x + 'px'; sw.style.opacity = op;
+}
+function updateExtras(f) {
+  const pl = $('#urlpill');
+  if (pl && f >= C.final) { const a = clamp((f - C.final) / 8); pl.style.boxShadow = `0 0 ${40 * (1 - a)}px ${6 * (1 - a)}px rgba(214,195,143,${0.35 * (1 - a)})`; } else if (pl) pl.style.boxShadow = 'none';
+}
+
+/* ---------------------------------------------------------------- render(frame) */
+let CUR = -1;
+function render(f) {
+  f = Math.max(0, Math.min(N - 1, Math.round(f))); CUR = f;
+  for (const [n, [s0, s1]] of Object.entries(TL.scenes)) $('#s_' + n).style.display = (f >= s0 && f < s1) ? 'block' : 'none';
+  updateWindows(f);
+  for (const a of ANIMS) { const [s0, s1] = TL.scenes[a.name]; if (f >= s0 && f < s1) updateAnim(a, f); }
+  drawBG(f); updateSweep(f); updateExtras(f);
+}
+
+/* ---------------------------------------------------------------- safe-space + readability audit */
+function audit() {
+  const SAFE = { l: 64, r: 1216, t: 48, b: 672 }, GAP = 10;
+  const bad = { overlap: [], outside: [], size: [], settled: 0 };
+  const hex = c => c.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
+  const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+  const BGL = lum([8, 9, 12]); let minContrast = 99, minFont = 999;
+  const seen = {};
+  for (let f = 0; f < N; f++) {
+    render(f);
+    const items = ANIMS.filter(a => a.el.dataset.st === 'in' && a.el.dataset.aud).map(a => ({ a, el: a.el, r: a.el.getBoundingClientRect(), k: a.el.dataset.aud, g: a.el.dataset.g }));
+    // also non-animated audited text inside visible scenes
+    document.querySelectorAll('.scene').forEach(sc => { if (sc.style.display !== 'block') return; sc.querySelectorAll('[data-aud]:not([data-in])').forEach(el => { const par = el.closest('[data-in]'); if (par && par.dataset.st !== 'in') return; items.push({ a: null, r: el.getBoundingClientRect(), k: el.dataset.aud, g: el.dataset.g, el }); }); });
+    bad.settled += items.length;
+    for (const it of items) {
+      const r = it.r, id = it.g;
+      if (r.left < SAFE.l - 0.5 || r.right > SAFE.r + 0.5 || r.top < SAFE.t - 0.5 || r.bottom > SAFE.b + 0.5) { const k = 'O' + id; if (!seen[k]) { seen[k] = 1; bad.outside.push(`f${f} ${id} ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`); } }
+      if (it.k === 'text') {
+        const el = it.a ? it.a.el : it.el, cs = getComputedStyle(el), fs = parseFloat(cs.fontSize); minFont = Math.min(minFont, fs);
+        const ct = (lum(hex(cs.color)) + .05) / (BGL + .05); minContrast = Math.min(minContrast, ct > 1 ? ct : 1 / ct);
+        if (fs < 18 && !seen['F' + id]) { seen['F' + id] = 1; bad.size.push(`${id} ${fs}px`); }
+      }
+    }
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+      const A = items[i], B = items[j]; if (A.g === B.g || A.el.contains(B.el) || B.el.contains(A.el)) continue;
+      if (A.k === 'art' && B.k === 'art') continue;
+      const a = A.r, b = B.r, g = (A.k === 'text' && B.k === 'text') ? GAP : 0;
+      if (a.left < b.right + g && b.left < a.right + g && a.top < b.bottom + g && b.top < a.bottom + g) { const k = `${A.g}|${B.g}`; if (!seen[k]) { seen[k] = 1; bad.overlap.push(`f${f} ${A.g} (${A.k}) x ${B.g} (${B.k})`); } }
+    }
+  }
+  bad.minContrast = +minContrast.toFixed(2); bad.minFontPx = minFont;
+  return bad;
+}
+function holds() {   // frames each audited text group stays fully formed (reading time)
+  const hold = {};
+  for (let f = 0; f < N; f++) { render(f); ANIMS.forEach(a => { if (a.el.dataset.aud === 'text' && a.el.dataset.st === 'in') hold[a.el.dataset.g] = (hold[a.el.dataset.g] || 0) + 1; }); }
+  return hold;
+}
+window.READY = false;
+document.fonts.ready.then(() => { render(0); window.READY = true; });
+</script>
+</body>
+</html>
