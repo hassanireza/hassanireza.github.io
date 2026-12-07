@@ -1,0 +1,1788 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Pyxis promo</title>
+<style>
+
+/* Pyxis asks for Cormorant Garamond (display, italic), Jost (interface) and JetBrains Mono. The first two are not installable offline here,
+   so the closest bundled faces answer to the SAME family names - the repo CSS stays untouched. To use the originals, drop the real
+   .ttf files in fonts/ and change the three src urls below. */
+@font-face { font-family: 'Cormorant Garamond'; font-style: italic; font-weight: 300 700; src: url('fonts/CrimsonPro-Italic.ttf'); }
+@font-face { font-family: 'Cormorant Garamond'; font-style: normal; font-weight: 300 700; src: url('fonts/CrimsonPro-Italic.ttf'); }
+@font-face { font-family: 'Jost'; font-style: normal; font-weight: 100 600; src: url('fonts/Outfit-Regular.ttf'); }
+@font-face { font-family: 'Jost'; font-style: normal; font-weight: 700 900; src: url('fonts/Outfit-Bold.ttf'); }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 100 500; src: url('fonts/JetBrainsMono-Regular.ttf'); }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 600 900; src: url('fonts/JetBrainsMono-Bold.ttf'); }
+
+/*
+ * Pyxis design tokens. The palette, type and spacing are shared with Kalyxis, so the two apps read as one
+ * family: deep dusk ink, bone type, silver hairlines, and one evening-star gold used for emphasis only
+ * (caret, primary action, running state). Corners stay at 2px and borders at 1px.
+ * Dusk is the default. Vellum is the light twin.
+ */
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #08090c;
+  --bg-2: #0d0f14;
+  --bg-3: #12151b;
+  --bg-4: #1a1e26;
+  --bg-hover: rgba(205, 211, 216, 0.05);
+  --bg-selected: rgba(205, 211, 216, 0.1);
+
+  --border: rgba(205, 211, 216, 0.09);
+  --border-hover: rgba(205, 211, 216, 0.2);
+  --border-strong: rgba(205, 211, 216, 0.34);
+
+  --text: #e8e4d8;
+  --text-2: #a8aeb5;
+  --text-3: #7f868e;
+  --text-4: #4f5660;
+
+  --accent: #8a96a3;
+  --accent-bright: #cdd3d8;
+  --accent-dim: rgba(138, 150, 163, 0.2);
+
+  --star: #d6c38f;
+  --star-dim: rgba(214, 195, 143, 0.12);
+  --star-line: rgba(214, 195, 143, 0.5);
+  --star-strong: rgba(214, 195, 143, 0.3);
+
+  --selection: rgba(138, 150, 163, 0.32);
+  --danger: #e09a96;
+  --danger-dim: rgba(224, 154, 150, 0.18);
+  --success: #9fc4a8;
+
+  --syn-keyword: #b8a9d9;
+  --syn-string: #9fc4a8;
+  --syn-number: #d6b48a;
+  --syn-comment: #626b75;
+  --syn-function: #8fb7d4;
+  --syn-type: #cdb892;
+  --syn-property: #b4bcc4;
+  --syn-operator: #8a96a3;
+  --syn-punct: #7d848c;
+  --syn-tag: #d49a9a;
+  --syn-meta: #8a96a3;
+  --syn-regex: #8fc9c0;
+
+  --rb-0: #d6c38f;
+  --rb-1: #b8a9d9;
+  --rb-2: #8fb7d4;
+  --rb-3: #9fc4a8;
+
+  --shadow: 0 -12px 48px rgba(0, 0, 0, 0.55);
+
+  --radius: 2px;
+  --font-display: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif;
+  --font-body: 'Jost', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f4f2ec;
+  --bg-2: #ebe8df;
+  --bg-3: #e3dfd4;
+  --bg-4: #d9d4c7;
+  --bg-hover: rgba(20, 22, 26, 0.05);
+  --bg-selected: rgba(20, 22, 26, 0.09);
+
+  --border: rgba(20, 22, 26, 0.12);
+  --border-hover: rgba(20, 22, 26, 0.24);
+  --border-strong: rgba(20, 22, 26, 0.4);
+
+  --text: #14161a;
+  --text-2: #444b53;
+  --text-3: #626972;
+  --text-4: #8d949b;
+
+  --accent: #4a5663;
+  --accent-bright: #1d232a;
+  --accent-dim: rgba(74, 86, 99, 0.16);
+
+  --star: #7a5c14;
+  --star-dim: rgba(122, 92, 20, 0.11);
+  --star-line: rgba(122, 92, 20, 0.5);
+  --star-strong: rgba(122, 92, 20, 0.26);
+
+  --selection: rgba(74, 86, 99, 0.25);
+  --danger: #a83c37;
+  --danger-dim: rgba(168, 60, 55, 0.14);
+  --success: #2f6b46;
+
+  --syn-keyword: #6a4c9a;
+  --syn-string: #3a7550;
+  --syn-number: #8f5f1f;
+  --syn-comment: #8a9097;
+  --syn-function: #2a608f;
+  --syn-type: #7a5a1a;
+  --syn-property: #3f4a55;
+  --syn-operator: #56626e;
+  --syn-punct: #6a717a;
+  --syn-tag: #a04646;
+  --syn-meta: #56626e;
+  --syn-regex: #1f7a70;
+
+  --rb-0: #7a5c14;
+  --rb-1: #6a4c9a;
+  --rb-2: #2a608f;
+  --rb-3: #3a7550;
+
+  --shadow: 0 -10px 40px rgba(20, 22, 26, 0.18);
+}
+
+/* Layout, shared by both themes. Sizes follow the 44px touch target. */
+:root {
+  --touch: 44px;
+  --appbar-h: 56px;
+  --tabbar-h: 56px;
+  --keybar-h: 46px;
+  --editor-font-size: 14px;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /*
+   * iOS 26 blurs the strip under the status bar of home screen apps, reaching about 40pt below it.
+   * On iOS home screen apps the top bar is pushed down by --edge-clear so its text stays sharp.
+   */
+  --edge-clear: 0px;
+  --top-inset: calc(var(--safe-top) + var(--edge-clear));
+}
+:root.ios-standalone {
+  --edge-clear: 32px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+html {
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+::selection {
+  background: var(--selection);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+:focus-visible {
+  outline: 1px solid var(--star);
+  outline-offset: -1px;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+.cm-editor :focus-visible,
+.ProseMirror:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ------------------------------------------------------------------ shell
+   One fixed column that follows the visual viewport: top bar, scrolling content, optional key bar and
+   bottom navigation. Nothing sticks to the page, so iOS has no layer to mis-scale and the keyboard
+   never covers the controls. */
+.app-shell {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--vv-top, 0px);
+  height: var(--vv-h, 100dvh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.app-shell input,
+.app-shell .cm-content,
+.app-shell .markdown-body,
+.app-shell .output-block {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.app-main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ------------------------------------------------------------------ buttons */
+.icon-btn {
+  flex: none;
+  width: var(--touch);
+  height: var(--touch);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius);
+  color: var(--text-2);
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+.icon-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.icon-btn:active {
+  background: var(--bg-selected);
+}
+.icon-btn:disabled {
+  opacity: 0.35;
+}
+.icon-btn.is-active {
+  color: var(--star);
+  background: var(--star-dim);
+}
+
+.btn {
+  flex: none;
+  min-height: var(--touch);
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+.btn:active {
+  background: var(--bg-selected);
+}
+.btn:disabled {
+  opacity: 0.4;
+}
+.btn-primary,
+.btn-run {
+  color: var(--star);
+  border-color: var(--star-line);
+  background: var(--star-dim);
+}
+.btn-primary:active,
+.btn-run:active {
+  background: var(--star-strong);
+}
+.btn-danger {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: var(--danger-dim);
+}
+.btn-run {
+  min-height: 40px;
+  padding: 0 14px;
+  margin: 0 2px;
+}
+
+.field {
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0 14px;
+  background: var(--bg);
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 16px;
+}
+.field:focus {
+  border-color: var(--star-line);
+  outline: none;
+}
+
+/* ------------------------------------------------------------------ top bar */
+.appbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: calc(var(--appbar-h) + var(--top-inset));
+  padding: var(--top-inset) 6px 0 10px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--border);
+}
+.appbar-brand {
+  flex: none;
+  display: flex;
+  margin-right: 8px;
+}
+.appbar-wide-only {
+  display: none;
+}
+.title-field {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+}
+.title-input {
+  display: block;
+  width: 100%;
+  height: 26px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-overflow: ellipsis;
+}
+.title-input:focus {
+  outline: none;
+  box-shadow: inset 0 -1px 0 var(--star-line);
+}
+.title-sub {
+  display: flex;
+  align-items: center;
+  height: 18px;
+  font-size: 11.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.appbar-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.appbar-actions .btn-primary {
+  min-height: 40px;
+  padding: 0 14px;
+  margin-right: 2px;
+}
+
+.kernel-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.kernel-status .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-4);
+}
+.kernel-status.idle .dot {
+  background: var(--success);
+}
+.kernel-status.busy .dot,
+.kernel-status.booting .dot {
+  background: var(--star);
+  animation: pulse 1s ease-in-out infinite;
+}
+.kernel-status.error .dot {
+  background: var(--danger);
+}
+.kernel-status.error {
+  color: var(--danger);
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ------------------------------------------------------------------ segmented control and bottom bar */
+.subbar {
+  flex: none;
+  padding: 8px 10px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--border);
+}
+.segmented {
+  display: flex;
+  width: 100%;
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.segmented button {
+  flex: 1;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 10px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+.segmented button + button {
+  border-left: 1px solid var(--border);
+}
+.segmented button.is-active {
+  background: var(--star-dim);
+  color: var(--star);
+}
+.segmented-inline {
+  width: auto;
+}
+.segmented-inline button {
+  min-height: 36px;
+  padding: 0 14px;
+}
+
+.tabbar {
+  flex: none;
+  display: flex;
+  height: calc(var(--tabbar-h) + var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
+  background: var(--bg-2);
+  border-top: 1px solid var(--border);
+}
+.tabbar-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.tabbar-item.is-active {
+  color: var(--star);
+}
+:root[data-keyboard='open'] .tabbar {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ notebook */
+.notebook-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 10px 28px;
+}
+
+.cell {
+  min-width: 0;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: border-color 0.15s var(--ease);
+}
+.cell.is-active {
+  border-color: var(--border-strong);
+}
+.cell-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 52px;
+  padding: 0 2px 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+.cell-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-4);
+  margin-right: 6px;
+}
+.prompt-chip {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-3);
+  white-space: pre;
+}
+.cell-spacer {
+  flex: 1;
+}
+.cell-pane {
+  min-width: 0;
+}
+.cell-editor .cm-editor {
+  min-height: 88px;
+}
+
+.cell-output-pane {
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+.pane-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+}
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-4);
+}
+.status-dot.done {
+  background: var(--success);
+}
+.status-dot.running {
+  background: var(--star);
+  animation: pulse 1s ease-in-out infinite;
+}
+.duration {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-3);
+}
+.output-scroll {
+  max-height: 46dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 6px;
+}
+.running-indicator {
+  padding: 4px 14px 10px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--star);
+}
+.cell-output {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.output-block {
+  margin: 0;
+  padding: 4px 14px 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.output-block.stream.stdout {
+  color: var(--text);
+}
+.output-block.stream.stderr {
+  color: var(--star);
+}
+.output-block.result {
+  color: var(--success);
+}
+.output-block.error {
+  color: var(--danger);
+}
+.output-image {
+  display: block;
+  max-width: 100%;
+  padding: 6px 14px 10px;
+}
+
+.cell-markdown {
+  padding: 14px 14px 16px;
+  cursor: text;
+}
+.cell-markdown:focus-visible {
+  outline: 1px solid var(--star);
+  outline-offset: -1px;
+}
+
+.add-cell-row {
+  display: flex;
+  gap: 10px;
+}
+.add-cell {
+  flex: 1;
+  min-height: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.add-cell:active {
+  background: var(--bg-selected);
+}
+
+/* ------------------------------------------------------------------ writer */
+.format-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.format-toolbar::-webkit-scrollbar {
+  display: none;
+}
+.format-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.format-sep {
+  flex: none;
+  width: 1px;
+  height: 22px;
+  margin: 0 6px;
+  background: var(--border-hover);
+}
+.format-btn {
+  flex: none;
+  width: var(--touch);
+  height: var(--touch);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius);
+  color: var(--text-2);
+}
+.format-btn:active {
+  background: var(--bg-selected);
+}
+.format-btn:disabled {
+  opacity: 0.3;
+}
+.format-btn.is-active {
+  color: var(--star);
+  background: var(--star-dim);
+}
+
+.previewer-body {
+  min-height: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+}
+.write-surface,
+.preview-surface {
+  min-height: 100%;
+}
+.write-surface .markdown-body {
+  min-height: calc(var(--vv-h, 100dvh) - 220px);
+}
+.markdown-source-wrap .cm-editor {
+  min-height: 50dvh;
+}
+.preview-surface .markdown-body.empty {
+  color: var(--text-3);
+  font-style: italic;
+}
+.url-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 20px 16px;
+}
+.url-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ------------------------------------------------------------------ rendered markdown */
+.markdown-body {
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--text);
+  padding: 18px 16px 40px;
+  overflow-wrap: anywhere;
+}
+.cell-markdown.markdown-body {
+  padding: 14px 14px 16px;
+  font-size: 15.5px;
+}
+.markdown-body:focus {
+  outline: none;
+}
+.markdown-body > * + * {
+  margin-top: 0.85em;
+}
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  margin-top: 1.2em;
+}
+.markdown-body h1 {
+  font-size: 2.1em;
+}
+.markdown-body h2 {
+  font-size: 1.7em;
+}
+.markdown-body h3 {
+  font-size: 1.35em;
+}
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  font-family: var(--font-body);
+  font-style: normal;
+  font-weight: 500;
+  font-size: 1.05em;
+}
+.markdown-body > :first-child {
+  margin-top: 0;
+}
+.markdown-body strong {
+  font-weight: 500;
+}
+.markdown-body s {
+  color: var(--text-3);
+}
+.markdown-body a {
+  color: var(--syn-function);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.markdown-body ul,
+.markdown-body ol {
+  padding-left: 1.4em;
+}
+.markdown-body li {
+  margin: 0.25em 0;
+}
+.markdown-body li p {
+  margin: 0;
+}
+.markdown-body ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0.2em;
+}
+.markdown-body ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.markdown-body ul[data-type='taskList'] li > label {
+  flex: none;
+  margin-top: 0.3em;
+}
+.markdown-body ul[data-type='taskList'] li > div {
+  flex: 1;
+  min-width: 0;
+}
+.markdown-body ul[data-type='taskList'] input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  cursor: pointer;
+  position: relative;
+}
+.markdown-body ul[data-type='taskList'] input[type='checkbox']:checked {
+  background: var(--star-dim);
+  border-color: var(--star);
+}
+.markdown-body ul[data-type='taskList'] input[type='checkbox']:checked::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  width: 5px;
+  height: 10px;
+  border: solid var(--star);
+  border-width: 0 2px 2px 0;
+  transform: rotate(40deg);
+}
+.markdown-body ul[data-type='taskList'] li[data-checked='true'] > div {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+.markdown-body blockquote {
+  margin-left: 0;
+  margin-right: 0;
+  padding: 2px 0 2px 16px;
+  border-left: 2px solid var(--star-line);
+  color: var(--text-2);
+  font-style: italic;
+}
+.markdown-body pre {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  line-height: 1.6;
+}
+.markdown-body pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+}
+.markdown-body code {
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  padding: 1px 6px;
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  color: var(--syn-string);
+}
+.markdown-body hr {
+  border: 0;
+  border-top: 1px solid var(--border-hover);
+  margin: 1.6em 0;
+}
+.markdown-body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.markdown-body table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+  font-size: 0.92em;
+}
+.markdown-body th,
+.markdown-body td {
+  border: 1px solid var(--border-hover);
+  padding: 7px 10px;
+  text-align: left;
+  vertical-align: top;
+  position: relative;
+}
+.markdown-body th {
+  background: var(--bg-3);
+  font-weight: 500;
+  color: var(--text-2);
+}
+.markdown-body .tableWrapper {
+  overflow-x: auto;
+}
+.markdown-body .selectedCell {
+  background: var(--accent-dim);
+}
+.markdown-body .column-resize-handle {
+  position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--star);
+  pointer-events: none;
+}
+.markdown-body p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--text-4);
+}
+
+/* ------------------------------------------------------------------ sheets */
+.sheet-root {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  animation: fade 0.2s var(--ease);
+}
+:root[data-theme='light'] .scrim {
+  background: rgba(20, 22, 26, 0.35);
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+.sheet {
+  position: relative;
+  width: 100%;
+  max-height: 88%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-2);
+  border-top: 1px solid var(--border-hover);
+  box-shadow: var(--shadow);
+  padding-bottom: var(--safe-bottom);
+  outline: none;
+  animation: rise 0.3s var(--ease);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+}
+.sheet-grip {
+  flex: none;
+  width: 38px;
+  height: 3px;
+  margin: 9px auto 0;
+  background: var(--border-strong);
+  border-radius: 2px;
+}
+.sheet-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px 2px 20px;
+}
+.sheet-head h2 {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: 24px;
+  letter-spacing: 0.06em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 0 12px;
+  overscroll-behavior: contain;
+}
+.menu-section + .menu-section {
+  margin-top: 6px;
+}
+.menu-section .eyebrow {
+  display: block;
+  padding: 10px 20px 4px;
+}
+.menu-pad {
+  padding: 6px 20px 8px;
+}
+.menu-note {
+  padding: 10px 20px 4px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-3);
+}
+.menu-item {
+  width: 100%;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 20px;
+  text-align: left;
+  color: var(--text);
+}
+.menu-item:active {
+  background: var(--bg-selected);
+}
+.menu-item:disabled {
+  opacity: 0.35;
+}
+.menu-icon {
+  flex: none;
+  display: inline-flex;
+  color: var(--text-2);
+}
+.menu-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 15px;
+}
+.menu-text small {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.menu-item.is-danger,
+.menu-item.is-danger .menu-icon {
+  color: var(--danger);
+}
+.confirm-text {
+  padding: 8px 20px 16px;
+  color: var(--text-2);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+.confirm-actions {
+  display: flex;
+  gap: 10px;
+  padding: 0 20px 16px;
+}
+.confirm-actions .btn {
+  flex: 1;
+}
+
+/* ------------------------------------------------------------------ toasts and key bar */
+.toast-stack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 12px);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  pointer-events: none;
+}
+:root[data-keyboard='open'] .toast-stack {
+  bottom: calc(var(--keybar-h) + 12px);
+}
+.toast {
+  pointer-events: auto;
+  max-width: 420px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-3);
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+  animation: rise 0.25s var(--ease);
+}
+.toast-success svg {
+  color: var(--success);
+}
+.toast-error {
+  border-color: var(--danger);
+}
+.toast-error svg {
+  color: var(--danger);
+}
+.toast-info svg {
+  color: var(--star);
+}
+
+.keybar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: var(--keybar-h);
+  background: var(--bg-2);
+  border-top: 1px solid var(--border);
+}
+.keybar-scroll {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+  padding: 0 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.keybar-scroll::-webkit-scrollbar {
+  display: none;
+}
+.keybar-end {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  padding: 0 6px 0 4px;
+  border-left: 1px solid var(--border);
+}
+.key {
+  flex: none;
+  min-width: 42px;
+  height: 36px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--text-2);
+}
+.key:active {
+  background: var(--bg-selected);
+}
+.key-accent {
+  color: var(--star);
+  border-color: var(--star-line);
+  background: var(--star-dim);
+}
+
+/* ------------------------------------------------------------------ small phones */
+@media (max-width: 359px) {
+  .btn .label {
+    display: none;
+  }
+  .appbar-brand {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ tablets and desktops */
+@media (min-width: 900px) {
+  .tabbar {
+    display: none;
+  }
+  .appbar {
+    gap: 10px;
+    padding-left: 16px;
+    padding-right: 12px;
+  }
+  .appbar-wide-only {
+    display: block;
+    flex: none;
+  }
+  .title-field {
+    max-width: 420px;
+  }
+  .toast-stack {
+    bottom: 20px;
+  }
+  .subbar {
+    display: flex;
+    justify-content: center;
+  }
+  .subbar .segmented {
+    max-width: 460px;
+  }
+  .format-toolbar {
+    justify-content: center;
+  }
+  .notebook-view {
+    width: 100%;
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 22px 16px 60px;
+  }
+  .sheet-root {
+    justify-content: center;
+    align-items: center;
+  }
+  .sheet {
+    width: min(520px, 92%);
+    max-height: 80%;
+    border: 1px solid var(--border-hover);
+  }
+  .sheet-grip {
+    display: none;
+  }
+  .previewer-body {
+    padding: 20px 16px 60px;
+  }
+  .write-surface,
+  .preview-surface,
+  .markdown-source-wrap {
+    min-height: 0;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .markdown-body {
+    padding: 30px 44px 48px;
+  }
+  .write-surface .markdown-body {
+    min-height: 60dvh;
+  }
+}
+
+@media (min-width: 1100px) {
+  .code-cell {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    grid-template-rows: auto 1fr;
+  }
+  .code-cell .cell-head {
+    grid-column: 1 / -1;
+  }
+  .code-cell .cell-editor {
+    grid-column: 1;
+    border-right: 1px solid var(--border);
+  }
+  .code-cell .cell-output-pane {
+    grid-column: 2;
+    border-top: 0;
+  }
+}
+
+</style>
+<style>
+/* ===================================================================== promo layer
+   Everything below uses ONLY Pyxis tokens (--bg, --text, --star, --font-*, --radius 2px, 1px hairlines).
+   Safe area: 64 px left/right, 48 px top/bottom (5 % / 6.7 %).  Gold (--star) is emphasis only, as in the app. */
+html, body { width: 1280px; height: 720px; margin: 0; overflow: hidden; background: var(--bg); }
+#stage { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; overflow: hidden; background: var(--bg); }
+#bg { position: absolute; inset: 0; }
+.scene { position: absolute; inset: 0; display: none; }
+
+/* ---- kinetic type */
+.hl { position: absolute; left: 64px; margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 400;
+      color: var(--text); line-height: 1.08; letter-spacing: -.012em; text-shadow: 0 0 44px rgba(232,228,216,.07); }
+.hl .ln { display: block; white-space: nowrap; margin-bottom: .14em; }
+.hl .w { display: inline-block; transform-origin: 0 100%; padding-right: .06em; }
+.gold { color: var(--star); text-shadow: 0 0 36px var(--star-dim); }
+.lbl { position: absolute; font-family: var(--font-mono); font-size: 19px; font-weight: 400; letter-spacing: .14em; text-transform: uppercase;
+       color: var(--text-2); white-space: nowrap; }
+.lbl.gold { color: var(--star); }
+.body-l { font-family: var(--font-body); font-weight: 400; color: var(--text); }
+
+/* ---- windows: real Pyxis chrome, scaled as one piece */
+.win { position: absolute; width: 580px; transform-origin: 0 0; background: var(--bg); border: 1px solid var(--border-hover);
+       border-radius: var(--radius); overflow: hidden; box-shadow: 0 30px 90px rgba(0,0,0,.65), 0 0 0 1px rgba(0,0,0,.5); }
+.win .appbar-wide-only { display: block; flex: none; }
+.win.narrow .appbar-wide-only { display: none; }
+.win.wide .code-cell { display: grid; grid-template-columns: 1.15fr 1fr; grid-template-rows: auto 1fr; }
+.win.wide .code-cell .cell-head { grid-column: 1 / -1; }
+.win.wide .code-cell .cell-editor { grid-column: 1; border-right: 1px solid var(--border); }
+.win.wide .code-cell .cell-output-pane { grid-column: 2; border-top: 0; }
+.win.wide .notebook-view { padding: 16px 18px 18px; }
+.win .appbar { gap: 10px; padding-left: 16px; padding-right: 12px; }
+.win .title-field { max-width: 420px; }
+.win .title-input { pointer-events: none; line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.win .markdown-body { padding: 26px 34px 30px; min-height: 0 !important; background: var(--bg-2); }
+.win .write-surface, .win .preview-surface { min-height: 0; }
+.win .subbar { display: flex; justify-content: center; }
+.win .subbar .segmented { max-width: 460px; }
+.win .format-toolbar { justify-content: center; }
+.win .previewer-body { padding: 14px 14px 16px; max-width: none; background: var(--bg); }
+.win .notebook-view { padding: 14px 14px 16px; gap: 12px; }
+.win .cm-editor { min-height: 88px; }
+.pane { position: absolute; left: 0; right: 0; top: 56px; }
+.pane-wrap { position: relative; }
+
+/* CodeMirror look-alike (the app's editorTheme.ts, as plain CSS) */
+.cm-editor { background: transparent; color: var(--text); font-size: 14px; }
+.cm-scroller { display: flex; font-family: var(--font-mono); line-height: 1.65; }
+.cm-gutters { color: var(--text-4); padding: 10px 0; }
+.cm-gutters div { padding: 0 8px 0 10px; min-width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
+.cm-content { padding: 10px 0; white-space: pre; flex: 1; caret-color: var(--star); }
+.cm-line { padding: 0 14px 0 4px; min-height: 1.65em; }
+.cm-cursor { display: inline-block; width: 2px; height: 1.25em; margin: 0 -2px 0 0; vertical-align: -0.22em; background: var(--star); }
+.k { color: var(--syn-keyword); } .f { color: var(--syn-function); } .n { color: var(--syn-number); } .o { color: var(--syn-operator); }
+.p { color: var(--syn-punct); } .s { color: var(--syn-string); } .c { color: var(--syn-comment); font-style: italic; }
+.md-h { color: var(--text); font-weight: 600; } .md-m { color: var(--syn-meta); }
+.btn-run.press, .btn.press { background: var(--star-strong); }
+.icon-btn svg, .btn svg, .menu-icon svg, .format-btn svg, .segmented svg, .tabbar svg { display: block; }
+.fmt-on { color: var(--star); background: var(--star-dim); }
+.win .markdown-body strong { font-weight: 700; }
+
+/* ---- cards / rows used in art zones */
+.card { position: absolute; background: var(--bg-2); border: 1px solid var(--border-hover); border-radius: var(--radius); }
+.card .eyebrow { font-size: 19px; letter-spacing: .14em; }
+.sheetbox { position: absolute; background: var(--bg-3); border: 1px solid var(--border-hover); border-radius: var(--radius); transform-origin: 0 0;
+            box-shadow: 0 30px 90px rgba(0,0,0,.6); overflow: hidden; }
+.sheetbox .menu-section { padding: 12px 14px 10px; }
+.row { position: absolute; display: flex; align-items: center; gap: 22px; background: var(--bg-2); border: 1px solid var(--border-hover);
+       border-radius: var(--radius); height: 92px; padding: 0 24px 0 18px; }
+.row img { width: 56px; height: 56px; display: block; }
+.row .t { font-family: var(--font-body); font-size: 31px; font-weight: 400; color: var(--text); letter-spacing: .01em; white-space: nowrap; }
+.row .ok { margin-left: auto; color: var(--success); display: flex; }
+.pill { position: absolute; display: inline-flex; align-items: center; gap: 14px; height: 60px; padding: 0 30px; border: 1px solid var(--star-line); border-radius: 30px;
+        background: var(--star-dim); color: var(--star); font-family: var(--font-mono); font-size: 22px; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
+#sweep { position: absolute; top: 0; bottom: 0; width: 2px; left: -10px; background: var(--accent-bright); opacity: 0; pointer-events: none;
+         box-shadow: 0 0 60px 16px rgba(205,211,216,.22); }
+.logo { position: absolute; mix-blend-mode: screen; display: block; }
+.wm { position: absolute; left: 0; right: 0; text-align: center; font-family: var(--font-display); font-style: italic; color: var(--text); line-height: 1; white-space: nowrap; text-shadow: 0 0 50px rgba(232,228,216,.1); }
+.wm span { display: inline-block; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="bg" width="1280" height="720"></canvas>
+
+  <!-- 0 · logo -->
+  <section class="scene" id="s_logo">
+    <img class="logo" data-aud="art" data-g="logo" data-in="logo" data-fx="logo" data-dur="9" src="assets/logo-512.png" style="left:490px;top:70px;width:300px;height:300px">
+    <div class="wm" style="top:392px;font-size:168px" data-g="wm">
+      <span data-aud="text" data-g="wmk" data-in="wm0" data-dy="70">P</span><span data-aud="text" data-g="wmk" data-in="wm1" data-dy="70">y</span><span data-aud="text" data-g="wmk" data-in="wm2" data-dy="70">x</span><span data-aud="text" data-g="wmk" data-in="wm3" data-dy="70">i</span><span data-aud="text" data-g="wmk" data-in="wm4" data-dy="70">s</span>
+    </div>
+  </section>
+
+  <!-- 1 · two tools -->
+  <section class="scene" id="s_tools">
+    <h1 class="hl" style="top:176px;font-size:184px">
+      <span class="ln"><span class="w" data-aud="text" data-g="t1" data-in="tools_a" data-dy="80">Two</span></span>
+      <span class="ln"><span class="w gold" data-aud="text" data-g="t2" data-in="tools_b" data-dy="80">tools.</span></span>
+    </h1>
+    <div class="card" data-aud="art" data-g="c1" data-in="card1" data-dx="90" data-dy="0" style="left:700px;top:120px;width:516px;height:228px;padding:30px 34px">
+      <div style="display:flex;align-items:center;gap:16px;color:var(--star)"><span id="ic_nb"></span><span class="eyebrow" style="color:var(--star)">Notebook</span></div>
+      <div class="body-l" style="font-size:50px;margin-top:26px;font-weight:300;letter-spacing:.005em">Run Python.</div>
+      <div class="eyebrow" style="position:absolute;right:30px;top:36px;color:var(--text-3)">01</div>
+    </div>
+    <div class="card" data-aud="art" data-g="c2" data-in="card2" data-dx="90" data-dy="0" style="left:700px;top:372px;width:516px;height:228px;padding:30px 34px">
+      <div style="display:flex;align-items:center;gap:16px;color:var(--star)"><span id="ic_wr"></span><span class="eyebrow" style="color:var(--star)">Writer</span></div>
+      <div class="body-l" style="font-size:50px;margin-top:26px;font-weight:300;letter-spacing:.005em">Write Markdown.</div>
+      <div class="eyebrow" style="position:absolute;right:30px;top:36px;color:var(--text-3)">02</div>
+    </div>
+  </section>
+
+  <!-- 2 · one page -->
+  <section class="scene" id="s_page">
+    <h1 class="hl" style="top:176px;font-size:184px">
+      <span class="ln"><span class="w" data-aud="text" data-g="p1" data-in="page_a" data-dy="80">One</span></span>
+      <span class="ln"><span class="w gold" data-aud="text" data-g="p2" data-in="page_b" data-dy="80">page.</span></span>
+    </h1>
+    <div class="win" id="win_page" data-aud="art" data-g="wp" data-in="page_a" data-dx="60" data-dy="0" style="left:560px;top:128px;width:580px;height:372px;transform:scale(1.13)"></div>
+  </section>
+
+  <!-- 3 · zero servers -->
+  <section class="scene" id="s_servers">
+    <h1 class="hl" style="top:176px;font-size:168px">
+      <span class="ln"><span class="w" data-aud="text" data-g="z1" data-in="srv_a" data-dy="80">Zero</span></span>
+      <span class="ln"><span class="w gold" data-aud="text" data-g="z2" data-in="srv_b" data-dy="80">servers.</span></span>
+    </h1>
+    <div class="row" data-aud="art" data-g="r1" data-in="chk1" data-dx="80" style="left:700px;top:132px;width:516px">
+      <img src="assets/offline.svg" alt=""><span class="t" data-aud="text" data-g="r1t">No account</span>
+      <span class="ok" id="ok1"></span></div>
+    <div class="row" data-aud="art" data-g="r2" data-in="chk2" data-dx="80" style="left:700px;top:314px;width:516px">
+      <img src="assets/kernel.svg" alt=""><span class="t" data-aud="text" data-g="r2t">On-device Python</span>
+      <span class="ok" id="ok2"></span></div>
+    <div class="row" data-aud="art" data-g="r3" data-in="chk3" data-dx="80" style="left:700px;top:496px;width:516px">
+      <img src="assets/autosave.svg" alt=""><span class="t" data-aud="text" data-g="r3t">Autosaves locally</span>
+      <span class="ok" id="ok3"></span></div>
+  </section>
+
+  <!-- 4 · real python in your browser -->
+  <section class="scene" id="s_python">
+    <h1 class="hl" id="hl_pa" style="top:56px;font-size:156px">
+      <span class="ln"><span class="w" data-aud="text" data-g="y1" data-in="py_a" data-out="py_c-3" data-dy="70">Real</span> <span class="w gold" data-aud="text" data-g="y2" data-in="py_b" data-out="py_c-3" data-dy="70">Python.</span></span>
+    </h1>
+    <h1 class="hl" id="hl_pb" style="top:56px;font-size:156px">
+      <span class="ln"><span class="w" data-aud="text" data-g="y3" data-in="py_c" data-dy="70">In your</span> <span class="w gold" data-aud="text" data-g="y4" data-in="py_d" data-dy="70">browser.</span></span>
+    </h1>
+    <div class="lbl" data-aud="text" data-g="y5" data-in="py_b+4" style="left:68px;top:240px">CPython · compiled to WebAssembly</div>
+    <div class="win wide" id="win_py" data-aud="art" data-g="wy" data-in="py_a" data-dy="60" style="left:64px;top:300px;width:864px;transform:scale(1.3333)"></div>
+  </section>
+
+  <!-- 5 · markdown without the syntax -->
+  <section class="scene" id="s_writer">
+    <h1 class="hl" style="top:150px;font-size:110px">
+      <span class="ln"><span class="w" data-aud="text" data-g="m1" data-in="wr_a" data-dy="70">Markdown</span></span>
+    </h1>
+    <h1 class="hl" style="top:288px;font-size:84px">
+      <span class="ln"><span class="w" data-aud="text" data-g="m2" data-in="wr_b" data-dy="60">without</span></span>
+      <span class="ln"><span class="w" data-aud="text" data-g="m3" data-in="wr_b+3" data-dy="60">the <span class="gold">syntax.</span></span></span>
+    </h1>
+    <div class="win narrow" id="win_wr" data-aud="art" data-g="ww" data-in="wr_a" data-dx="70" style="left:552px;top:118px;transform:scale(1.14)"></div>
+  </section>
+
+  <!-- 6 · leaves in any format -->
+  <section class="scene" id="s_formats">
+    <h1 class="hl" style="top:150px;font-size:116px">
+      <span class="ln"><span class="w" data-aud="text" data-g="f1" data-in="fm_a" data-dy="70">Leaves in</span></span>
+      <span class="ln"><span class="w gold" data-aud="text" data-g="f2" data-in="fm_b" data-dy="70">any format.</span></span>
+    </h1>
+    <div class="sheetbox" id="sheet" data-aud="art" data-g="sh" data-in="fm_a" data-dx="70" style="left:640px;top:96px;width:480px;transform:scale(1.2)"></div>
+  </section>
+
+  <!-- 7 · end card -->
+  <section class="scene" id="s_end">
+    <img class="logo" data-aud="art" data-g="elogo" data-in="end" data-fx="logo" data-dur="9" src="assets/logo-512.png" style="left:540px;top:76px;width:200px;height:200px">
+    <div class="wm" style="top:292px;font-size:104px" data-g="ewm"><span data-aud="text" data-g="ew" data-in="end+3" data-dy="50">Pyxis</span></div>
+    <div class="wm" style="top:424px;font-size:60px;font-style:italic">
+      <span data-aud="text" data-g="e1" data-in="tag1" data-dy="40">Run locally.</span>&nbsp;<span data-aud="text" data-g="e2" data-in="tag2" data-dy="40" class="gold">Think freely.</span>
+    </div>
+    <div class="lbl" style="left:0;right:0;text-align:center;top:526px"><span data-aud="text" data-g="e3" data-in="end+8" style="display:inline-block;font-size:20px;color:var(--text-2)">Python Notebook / Markdown Workspace</span></div>
+  </section>
+
+  <div id="sweep"></div>
+</div>
+
+<script>
+const TL = {"fps": 30, "n": 300, "bpm": 180, "fpb": 10, "scenes": {"logo": [0, 30], "tools": [30, 60], "page": [60, 90], "servers": [90, 120], "python": [120, 180], "writer": [180, 220], "formats": [220, 260], "end": [260, 300]}, "cues": {"logo": 0, "wm0": 6, "wm1": 8, "wm2": 10, "wm3": 12, "wm4": 14, "tools_a": 30, "tools_b": 35, "card1": 38, "card2": 42, "page_a": 60, "page_b": 65, "toggle1": 72, "toggle2": 81, "srv_a": 90, "srv_b": 95, "chk1": 98, "chk2": 100, "chk3": 103, "py_a": 120, "py_b": 125, "run": 142, "out": 146, "py_c": 150, "py_d": 155, "live": 158, "edit": 163, "out2": 167, "wr_a": 180, "wr_b": 188, "bold": 197, "view": 208, "fm_a": 220, "fm_b": 226, "row0": 229, "row1": 234, "row2": 239, "row3": 244, "row4": 249, "end": 260, "tag1": 264, "tag2": 269, "final": 280}, "type": [122, 140]};
+const C = TL.cues, N = TL.n, FPS = TL.fps;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const eo = t => 1 - Math.pow(1 - t, 3);
+const eob = (t, s = 1.7) => 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2);
+const $ = s => document.querySelector(s);
+
+/* ---------------------------------------------------------------- icons (lucide paths, stroke 1.5, as the app uses)  */
+const IC = {
+  play: '<polygon points="6 3 20 12 6 21 6 3" fill="currentColor"/>',
+  zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  down: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+  pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+  braces: '<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>',
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  bold: '<path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/>',
+  italic: '<line x1="19" x2="10" y1="4" y2="4"/><line x1="14" x2="5" y1="20" y2="20"/><line x1="15" x2="9" y1="4" y2="20"/>',
+  head: '<path d="M6 12h12"/><path d="M6 20V4"/><path d="M18 20V4"/>',
+  list: '<line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+};
+const ic = (n, size = 20, sw = 1.5) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+$('#ic_nb').innerHTML = ic('book', 40, 1.4); $('#ic_wr').innerHTML = ic('file', 40, 1.4);
+['ok1', 'ok2', 'ok3'].forEach(i => $('#' + i).innerHTML = ic('check', 32, 1.6));
+
+/* ---------------------------------------------------------------- real UI builders (markup mirrors src/components/*) */
+const LOGO = '<img src="assets/logo-512.png" width="30" height="30" style="mix-blend-mode:screen;display:block" alt="">';
+function appbar({ title, status = 'idle', statusText = 'Kernel ready', seg = null, btn = 'Run all' }) {
+  return `<header class="appbar"><div class="appbar-brand">${LOGO}</div>
+    ${seg ? `<div class="appbar-wide-only">${seg}</div>` : ''}
+    <div class="title-field"><div class="title-input">${title}</div><div class="title-sub"><span class="kernel-status ${status}"><span class="dot"></span>${statusText}</span></div></div>
+    <div class="appbar-actions"><button class="btn btn-primary">${ic('play', 15, 1.6)}<span class="label">${btn}</span></button><button class="icon-btn">${ic('more', 20)}</button></div></header>`;
+}
+const segInline = active => `<div class="segmented segmented-inline">
+  <button class="${active === 'nb' ? 'is-active' : ''}">${ic('book', 16, 1.5)}Notebook</button>
+  <button class="${active === 'wr' ? 'is-active' : ''}">${ic('file', 16, 1.5)}Writer</button></div>`;
+
+/* code: tokens carry a class; `chars` = how many characters are typed so far */
+const CODE = [
+  [['k', 'import'], ['', ' numpy '], ['k', 'as'], ['', ' np']],
+  [['', 'x '], ['o', '='], ['', ' np'], ['p', '.'], ['f', 'linspace'], ['p', '('], ['n', '0'], ['p', ', '], ['n', '6.28'], ['p', ', '], ['n', '@'], ['p', ')']],
+  [['f', 'print'], ['p', '('], ['', 'np'], ['p', '.'], ['f', 'sin'], ['p', '('], ['', 'x'], ['p', ').'], ['f', 'round'], ['p', '('], ['n', '2'], ['p', '))']],
+];
+function codeHTML(chars, edit, caret) {
+  const lines = CODE.map(ln => ln.map(([c, t]) => [c, t === '@' ? edit : t]));
+  let left = chars, out = '';
+  const lens = lines.map(ln => ln.reduce((n, [c, t]) => n + t.length, 0));
+  let caretLine = lens.length - 1, acc = 0;
+  for (let i = 0; i < lens.length; i++) { acc += lens[i] + 1; if (chars < acc) { caretLine = i; break; } }
+  lines.forEach((ln, i) => {
+    let html = '';
+    for (const [c, t] of ln) { if (left <= 0) break; const seg = t.slice(0, left); left -= seg.length; html += c ? `<span class="${c}">${seg}</span>` : seg; }
+    left -= 1;
+    out += `<div class="cm-line">${html}${(caret && i === caretLine) ? '<span class="cm-cursor"></span>' : ''}</div>`;
+  });
+  return out;
+}
+const CODE_LEN = CODE.map(l => l.map(([c, t]) => (t === '@' ? 1 : t.length)).reduce((a, b) => a + b, 0)).reduce((a, b) => a + b + 1, 0) - 1;
+
+function cellHTML(s) {   // s: {chars, edit, caret, prompt, running, out, dur, live, press}
+  const outPane = (s.running || s.out) ? `<div class="cell-pane cell-output-pane"><div class="pane-head"><span class="status-dot ${s.running ? 'running' : 'done'}"></span><span class="eyebrow">Output</span>${s.dur && !s.running ? `<span class="duration">${s.dur}</span>` : ''}</div>
+      <div class="output-scroll">${s.running ? '<div class="running-indicator">Running…</div>' : `<div class="cell-output"><pre class="output-block stream stdout">${s.out}</pre></div>`}</div></div>` : '';
+  return `<article class="cell code-cell is-active"><header class="cell-head"><span class="cell-num">01</span><span class="prompt-chip">In [${s.prompt}]</span><span class="cell-spacer"></span>
+      <button class="icon-btn ${s.live ? 'is-active' : ''}">${ic('zap', 18)}</button>
+      <button class="btn btn-run ${s.press ? 'press' : ''}">${ic('play', 14, 1.6)}<span class="label">Run</span></button><button class="icon-btn">${ic('more', 20)}</button></header>
+    <div class="cell-pane cell-editor"><div class="cm-editor"><div class="cm-scroller"><div class="cm-gutters"><div>1</div><div>2</div><div>3</div></div><div class="cm-content">${codeHTML(s.chars, s.edit, s.caret)}</div></div></div></div>${outPane}</article>`;
+}
+const OUT1 = '[ 0.  1.  0. -1. -0.]';
+const OUT2 = '[ 0.    0.87  0.87  0.   -0.87 -0.87 -0.  ]';
+const mdCell = `<article class="cell"><div class="cell-markdown markdown-body" style="background:transparent"><h3 style="margin:0">Sine wave</h3><p>Five points around a full turn.</p></div></article>`;
+
+const FMT = (on) => `<div class="format-toolbar"><div class="format-group"><button class="format-btn">${ic('head', 20)}</button><button class="format-btn ${on ? 'is-active' : ''}">${ic('bold', 20)}</button><button class="format-btn">${ic('italic', 20)}</button></div><span class="format-sep"></span><div class="format-group"><button class="format-btn">${ic('list', 20)}</button><button class="format-btn">${ic('link', 20)}</button></div></div>`;
+const segW = a => `<div class="subbar"><div class="segmented">${[['write', 'pencil', 'Write'], ['markdown', 'braces', 'Markdown'], ['preview', 'eye', 'Preview']].map(([k, i, l]) => `<button class="${a === k ? 'is-active' : ''}">${ic(i, 16)}${l}</button>`).join('')}</div></div>`;
+function writerHTML(s) {  // s: {view:'write'|'markdown', bold, caret}
+  const body = s.view === 'write'
+    ? `<div class="write-surface"><div class="markdown-body"><h1>Field notes</h1><p>Click ${s.bold ? '<strong>Bold</strong>' : 'Bold'} and the text turns bold.${s.caret ? '<span class="cm-cursor" style="margin-left:2px"></span>' : ''}</p><ul style="margin:.85em 0 0;padding-left:1.3em"><li>No syntax to remember</li></ul></div></div>`
+    : `<div class="markdown-source-wrap" style="background:var(--bg-2);border:1px solid var(--border);border-radius:2px"><div class="cm-editor" style="min-height:0"><div class="cm-scroller"><div class="cm-gutters"><div>1</div><div>2</div><div>3</div><div>4</div></div><div class="cm-content"><div class="cm-line"><span class="md-h"># Field notes</span></div><div class="cm-line"> </div><div class="cm-line">Click <span class="md-m">**</span><span class="md-h">Bold</span><span class="md-m">**</span> and the text turns bold.</div><div class="cm-line">- No syntax to remember</div></div></div></div></div>`;
+  return `${appbar({ title: 'Field notes', statusText: 'Saved locally', btn: 'Export' })}${segW(s.view)}${FMT(s.bold)}<div class="previewer-body">${body}</div>`;
+}
+function sheetHTML(n) {
+  const rows = [['Export Jupyter notebook', '.ipynb'], ['Export Python script', '.py'], ['Export Markdown', '.md'], ['Export Web page', '.html'], ['Export Raw state', '.json']];
+  return `<div class="sheet-head" style="padding:16px 18px 12px;border-bottom:1px solid var(--border)"><h2 style="font-family:var(--font-display);font-style:italic;font-weight:500;font-size:26px;letter-spacing:.01em">Files</h2></div>
+   <div class="menu-section" style="padding:6px 8px 8px">${rows.map(([l, h], i) => `<button class="menu-item" data-row="${i}" style="width:100%"><span class="menu-icon">${ic('down', 19, 1.4)}</span><span class="menu-text"><span>${l}</span><small style="font-family:var(--font-mono);color:var(--star);letter-spacing:.06em;font-size:13px">${h}</small></span></button>`).join('')}</div>`;
+}
+
+/* ---------------------------------------------------------------- scene state (all pure functions of the frame)  */
+function pyState(f) {
+  const t0 = TL.type[0], t1 = TL.type[1];
+  const chars = Math.round(CODE_LEN * eo(clamp((f - t0) / (t1 - t0))));
+  const run1 = C.run, out1 = C.out, live = C.live, ed = C.edit, out2 = C.out2;
+  const s = { chars, edit: f >= ed ? '7' : '5', caret: f >= t0 - 2 && f < C.run + 1 ? (f % 6 < 4) : (f >= live && f < out2 ? f % 6 < 4 : false),
+    prompt: ' ', running: false, out: null, dur: '', live: f >= live, press: f >= run1 && f < run1 + 3 };
+  if (f >= run1 && f < out1) { s.running = true; s.prompt = '*'; }
+  if (f >= out1) { s.prompt = '1'; s.out = OUT1; s.dur = '0.04s'; }
+  if (f >= out2 - 2 && f < out2) { s.running = true; s.prompt = '*'; s.out = null; }
+  if (f >= out2) { s.prompt = '2'; s.out = OUT2; s.dur = '0.03s'; }
+  if (f < t0) s.chars = 0;
+  return s;
+}
+function pageState(f) {                         // 'one page': the mode switch flips between the two tools
+  return f >= C.toggle2 ? 'nb' : (f >= C.toggle1 ? 'wr' : 'nb');
+}
+function wrState(f) {
+  return { view: f >= C.view ? 'markdown' : 'write', bold: f >= C.bold && f < C.view + 99, caret: f >= C.wr_b && f < C.view && (f % 6 < 4) };
+}
+
+function updateWindows(f) {
+  if (f >= TL.scenes.page[0] && f < TL.scenes.page[1]) {
+    const a = pageState(f);
+    const nb = `${appbar({ title: 'Untitled Notebook', seg: segInline('nb') })}<div class="notebook-view">${mdCell}${cellHTML({ chars: CODE_LEN, edit: '5', caret: false, prompt: '1', out: OUT1, dur: '0.04s', live: false, press: false })}</div>`;
+    const wr = `${appbar({ title: 'Field notes', seg: segInline('wr'), statusText: 'Saved locally', btn: 'Export' })}${segW('write').replace('class="subbar"', 'class="subbar" style="display:none"')}<div class="previewer-body"><div class="write-surface"><div class="markdown-body"><h1>Field notes</h1><p>Click <strong>Bold</strong> and the text turns bold.</p><ul style="margin:.85em 0 0;padding-left:1.3em"><li>No syntax to remember</li></ul><p>Write, Markdown and Preview stay in sync.</p></div></div></div>`;
+    const html = a === 'nb' ? nb : wr;
+    const w = $('#win_page');
+    if (w.dataset.k !== a) { w.innerHTML = html; w.dataset.k = a; }
+  }
+  if (f >= TL.scenes.python[0] && f < TL.scenes.python[1]) {
+    const s = pyState(f), key = JSON.stringify(s);
+    const w = $('#win_py');
+    if (w.dataset.k !== key) { w.innerHTML = appbar({ title: 'Untitled Notebook', statusText: s.running ? 'Running' : 'Kernel ready', status: s.running ? 'busy' : 'idle' }) + `<div class="notebook-view">${cellHTML(s)}</div>`; w.dataset.k = key; }
+  }
+  if (f >= TL.scenes.writer[0] && f < TL.scenes.writer[1]) {
+    const s = wrState(f), key = JSON.stringify(s);
+    const w = $('#win_wr');
+    if (w.dataset.k !== key) { w.innerHTML = writerHTML(s); w.dataset.k = key; }
+  }
+  if (f >= TL.scenes.formats[0] && f < TL.scenes.formats[1]) {
+    const sh = $('#sheet');
+    if (!sh.dataset.k) { sh.innerHTML = sheetHTML(); sh.dataset.k = 1; }
+    sh.querySelectorAll('.menu-item').forEach((el, i) => {
+      const st = C['row' + i], p = clamp((f - st) / 5);
+      el.style.opacity = f < st ? 0 : clamp(p * 3);
+      el.style.transform = `translateX(${(1 - eob(p, 1.5)) * 60}px)`;
+      el.style.background = (f >= st && f < st + 4) ? 'var(--bg-selected)' : 'transparent';
+    });
+  }
+}
+
+/* ---------------------------------------------------------------- generic enter / exit animation registry */
+const num = (s, scene) => {
+  const m = /^([a-z0-9_]+)([+-]\d+)?$/.exec(s); return C[m[1]] + (m[2] ? parseInt(m[2]) : 0);
+};
+const ANIMS = [];
+document.querySelectorAll('.scene').forEach(sc => {
+  const name = sc.id.slice(2), [s0, s1] = TL.scenes[name];
+  sc.querySelectorAll('[data-in]').forEach(el => {
+    const a = { el, name, start: num(el.dataset.in), dur: +(el.dataset.dur || 5), dy: +(el.dataset.dy || 0), dx: +(el.dataset.dx || 0), fx: el.dataset.fx || '',
+      out: name === 'end' ? null : (el.dataset.out ? num(el.dataset.out) : s1 - 3) };
+    ANIMS.push(a);
+  });
+});
+function updateAnim(a, f) {
+  const el = a.el, p = clamp((f - a.start + 1) / a.dur);
+  let op = 0, tx = 0, ty = 0, sc = 1, bl = 0, br = 1;
+  if (f >= a.start) {
+    const e = a.fx === 'logo' ? eob(p, 2.2) : eob(p, 1.6);
+    op = clamp(p * 3); ty = (1 - e) * a.dy; tx = (1 - e) * a.dx; bl = (1 - p) * 5;
+    if (a.fx === 'logo') { sc = 0.55 + 0.45 * e; ty = 0; tx = 0; bl = 0; br = 1 + 1.6 * (1 - p); }
+  }
+  if (a.out !== null && f >= a.out) { const q = clamp((f - a.out) / 3); op *= 1 - q; ty -= q * 14; bl += q * 4; }
+  el.style.opacity = op;
+  const base = el.dataset.scale ? el.dataset.scale : '';
+  el.style.transform = `${el.dataset.basetf || ''} translate(${tx}px,${ty}px) scale(${sc})`;
+  el.style.filter = (bl > 0.3 || br > 1.01) ? `${bl > 0.3 ? `blur(${bl.toFixed(1)}px)` : ''} ${br > 1.01 ? `brightness(${br.toFixed(2)})` : ''}` : 'none';
+  el.dataset.st = op < 0.02 ? 'hidden' : ((p >= 1 && (a.out === null || f < a.out)) ? 'in' : 'moving');
+}
+/* windows keep their CSS scale(): fold it into the animated transform */
+document.querySelectorAll('.win, .sheetbox').forEach(el => { const m = /scale\(([\d.]+)\)/.exec(el.style.transform); if (m) { el.dataset.basetf = `scale(${m[1]})`; el.style.transform = ''; } });
+
+/* ---------------------------------------------------------------- background: void, stars, compass rings, kick ripples  */
+const cv = $('#bg'), cx = cv.getContext('2d');
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+const rnd = mulberry(7), STARS = Array.from({ length: 110 }, () => ({ x: rnd() * 1280, y: rnd() * 720, r: 0.4 + rnd() * 1.1, ph: rnd() * 6.28, sp: 0.1 + rnd() * 0.25, a: 0.12 + rnd() * 0.35 }));
+function star4(x, y, r, a, col) {
+  cx.save(); cx.translate(x, y); cx.globalAlpha = a; cx.fillStyle = col; cx.beginPath();
+  for (let i = 0; i < 8; i++) { const ang = i * Math.PI / 4, rr = i % 2 ? r * 0.16 : r; cx.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr); }
+  cx.closePath(); cx.fill(); cx.restore();
+}
+function drawBG(f) {
+  const g = cx.createRadialGradient(640, 330, 40, 640, 360, 820); g.addColorStop(0, '#10131a'); g.addColorStop(0.55, '#0a0c10'); g.addColorStop(1, '#08090c');
+  cx.globalAlpha = 1; cx.fillStyle = g; cx.fillRect(0, 0, 1280, 720);
+  for (const s of STARS) { cx.globalAlpha = s.a * (0.55 + 0.45 * Math.sin(f * s.sp + s.ph)); cx.fillStyle = '#cdd3d8'; cx.beginPath(); cx.arc(s.x, s.y, s.r, 0, 6.283); cx.fill(); }
+  // compass rings, slowly turning (the logo's orbit)
+  cx.save(); cx.translate(640, 360); cx.rotate(f * 0.0016); cx.strokeStyle = '#cdd3d8'; cx.lineWidth = 1;
+  [330, 470, 640].forEach((r, i) => { cx.globalAlpha = 0.055 - i * 0.012; cx.beginPath(); cx.arc(0, 0, r, 0, 6.283); cx.stroke(); });
+  for (let i = 0; i < 4; i++) { cx.rotate(Math.PI / 2); star4(330, 0, 9, 0.22, '#cdd3d8'); star4(470, 0, 6, 0.14, '#cdd3d8'); }
+  cx.restore();
+  // kick ripples (every beat)
+  for (let k = Math.floor(f / TL.fpb); k >= Math.max(0, Math.floor(f / TL.fpb) - 2); k--) {
+    const age = f - k * TL.fpb; if (age < 0 || age > 22) continue;
+    cx.globalAlpha = 0.11 * (1 - age / 22); cx.strokeStyle = (k % 4 === 0) ? '#d6c38f' : '#cdd3d8'; cx.lineWidth = 1.2;
+    cx.beginPath(); cx.arc(640, 360, 120 + age * 34, 0, 6.283); cx.stroke();
+  }
+  // impact bloom on scene starts
+  for (const [n, [s0]] of Object.entries(TL.scenes)) {
+    const a = f - s0; if (a < 0 || a > 8) continue;
+    const gg = cx.createRadialGradient(640, 360, 0, 640, 360, 700); gg.addColorStop(0, `rgba(205,211,216,${0.10 * (1 - a / 8)})`); gg.addColorStop(1, 'rgba(205,211,216,0)');
+    cx.globalAlpha = 1; cx.fillStyle = gg; cx.fillRect(0, 0, 1280, 720);
+  }
+  cx.globalAlpha = 1;
+}
+function updateSweep(f) {
+  let x = -20, op = 0;
+  for (const [n, [s0]] of Object.entries(TL.scenes)) { if (s0 === 0) continue; const p = (f - s0) / 7; if (p >= 0 && p <= 1) { x = 1300 * eo(p) - 10; op = 0.9 * (1 - p * p); } }
+  const sw = $('#sweep'); sw.style.left = x + 'px'; sw.style.opacity = op;
+}
+function updateExtras(f) {
+  const pl = $('#urlpill');
+  if (pl && f >= C.final) { const a = clamp((f - C.final) / 8); pl.style.boxShadow = `0 0 ${40 * (1 - a)}px ${6 * (1 - a)}px rgba(214,195,143,${0.35 * (1 - a)})`; } else if (pl) pl.style.boxShadow = 'none';
+}
+
+/* ---------------------------------------------------------------- render(frame) */
+let CUR = -1;
+function render(f) {
+  f = Math.max(0, Math.min(N - 1, Math.round(f))); CUR = f;
+  for (const [n, [s0, s1]] of Object.entries(TL.scenes)) $('#s_' + n).style.display = (f >= s0 && f < s1) ? 'block' : 'none';
+  updateWindows(f);
+  for (const a of ANIMS) { const [s0, s1] = TL.scenes[a.name]; if (f >= s0 && f < s1) updateAnim(a, f); }
+  drawBG(f); updateSweep(f); updateExtras(f);
+}
+
+/* ---------------------------------------------------------------- safe-space + readability audit */
+function audit() {
+  const SAFE = { l: 64, r: 1216, t: 48, b: 672 }, GAP = 10;
+  const bad = { overlap: [], outside: [], size: [], settled: 0 };
+  const hex = c => c.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
+  const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+  const BGL = lum([8, 9, 12]); let minContrast = 99, minFont = 999;
+  const seen = {};
+  for (let f = 0; f < N; f++) {
+    render(f);
+    const items = ANIMS.filter(a => a.el.dataset.st === 'in' && a.el.dataset.aud).map(a => ({ a, el: a.el, r: a.el.getBoundingClientRect(), k: a.el.dataset.aud, g: a.el.dataset.g }));
+    // also non-animated audited text inside visible scenes
+    document.querySelectorAll('.scene').forEach(sc => { if (sc.style.display !== 'block') return; sc.querySelectorAll('[data-aud]:not([data-in])').forEach(el => { const par = el.closest('[data-in]'); if (par && par.dataset.st !== 'in') return; items.push({ a: null, r: el.getBoundingClientRect(), k: el.dataset.aud, g: el.dataset.g, el }); }); });
+    bad.settled += items.length;
+    for (const it of items) {
+      const r = it.r, id = it.g;
+      if (r.left < SAFE.l - 0.5 || r.right > SAFE.r + 0.5 || r.top < SAFE.t - 0.5 || r.bottom > SAFE.b + 0.5) { const k = 'O' + id; if (!seen[k]) { seen[k] = 1; bad.outside.push(`f${f} ${id} ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`); } }
+      if (it.k === 'text') {
+        const el = it.a ? it.a.el : it.el, cs = getComputedStyle(el), fs = parseFloat(cs.fontSize); minFont = Math.min(minFont, fs);
+        const ct = (lum(hex(cs.color)) + .05) / (BGL + .05); minContrast = Math.min(minContrast, ct > 1 ? ct : 1 / ct);
+        if (fs < 18 && !seen['F' + id]) { seen['F' + id] = 1; bad.size.push(`${id} ${fs}px`); }
+      }
+    }
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+      const A = items[i], B = items[j]; if (A.g === B.g || A.el.contains(B.el) || B.el.contains(A.el)) continue;
+      if (A.k === 'art' && B.k === 'art') continue;
+      const a = A.r, b = B.r, g = (A.k === 'text' && B.k === 'text') ? GAP : 0;
+      if (a.left < b.right + g && b.left < a.right + g && a.top < b.bottom + g && b.top < a.bottom + g) { const k = `${A.g}|${B.g}`; if (!seen[k]) { seen[k] = 1; bad.overlap.push(`f${f} ${A.g} (${A.k}) x ${B.g} (${B.k})`); } }
+    }
+  }
+  bad.minContrast = +minContrast.toFixed(2); bad.minFontPx = minFont;
+  return bad;
+}
+function holds() {   // frames each audited text group stays fully formed (reading time)
+  const hold = {};
+  for (let f = 0; f < N; f++) { render(f); ANIMS.forEach(a => { if (a.el.dataset.aud === 'text' && a.el.dataset.st === 'in') hold[a.el.dataset.g] = (hold[a.el.dataset.g] || 0) + 1; }); }
+  return hold;
+}
+window.READY = false;
+document.fonts.ready.then(() => { render(0); window.READY = true; });
+</script>
+</body>
+</html>
