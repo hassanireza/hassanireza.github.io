@@ -2,9 +2,10 @@
    python wc_score.py                                     score.wav + bands.npy + kicks.npy
    python woodland_chess_promo.py --save promo.mp4        render and mux the score
    python woodland_chess_promo.py --stills 3,10,20        PNG stills into ./stills
-Abyssal Liturgy colours only: Void ground, Bone and Fog type, silver dots. Type and dot shapes never share space: columns, bands and a dot keep-out.
+Abyssal Liturgy colours only: Void ground, Bone and Fog type, silver dots. Type sits straight on the picture, separated only by a thin dark outline hugging each glyph (no halo, no vignette).
+Type is kinetic: every phrase gets its own entrance (punch, drop, spin, spread, flip, unfold, zoom...), a beat-pulsed hold and its own exit, never a left-to-right reveal.
 Picture and music share one clock: 140 BPM, 130 beats, every phrase is placed on a beat."""
-import argparse, math, os, subprocess, sys, time
+import argparse, math, os, random, subprocess, sys, time
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
 
@@ -24,6 +25,12 @@ def clip(x, a=0.0, b=1.0): return np.clip(x, a, b)
 def eo(x): x = clip(x); return 1 - (1 - x) ** 3
 def eb(x): x = clip(x); return 1 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2
 def eio(x): x = clip(x); return x * x * (3 - 2 * x)
+def ebo(x):
+    x = float(clip(x))
+    if x < 1 / 2.75: return 7.5625 * x * x
+    if x < 2 / 2.75: x -= 1.5 / 2.75; return 7.5625 * x * x + 0.75
+    if x < 2.5 / 2.75: x -= 2.25 / 2.75; return 7.5625 * x * x + 0.9375
+    x -= 2.625 / 2.75; return 7.5625 * x * x + 0.984375
 
 # ------------------------------------------------------------------ text engine
 _F = {}; _G = {}; _L = {}
@@ -66,33 +73,110 @@ def blit(layer, m, cx, cy, a):
     if xa >= xb or ya >= yb: return
     layer[ya:yb, xa:xb] += m[ya - y0:yb - y0, xa - x0:xb - x0].astype(np.float32) * (a / 255.0)
 
-def draw_text(LB, LF, E, tb):
-    """LB = Bone alpha layer, LF = Fog alpha layer. Letters arrive on the beat and are then perfectly still and crisp."""
-    b0, b1, text, fk, size, x, y, anc, mode, stag, col, track = E
-    tl = tb - b0
+def xform(m, sx, sy, rot):
+    """Scale (in glyph axes) then rotate a glyph mask about its centre; the output grows to fit."""
+    if abs(sx - 1) < 0.01 and abs(sy - 1) < 0.01 and abs(rot) < 0.3: return m
+    sx = max(sx, 0.02); sy = max(sy, 0.02); h, w = m.shape; th = math.radians(rot); c, s_ = math.cos(th), math.sin(th)
+    A = np.array([[c, -s_], [s_, c]], np.float32) @ np.diag([sx, sy]).astype(np.float32)
+    cr = np.array([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], np.float32) @ A.T
+    nw = min(1500, int(math.ceil(np.ptp(cr[:, 0]))) + 2); nh = min(1500, int(math.ceil(np.ptp(cr[:, 1]))) + 2)
+    Mx = np.zeros((2, 3), np.float32); Mx[:, :2] = A; Mx[:, 2] = np.array([nw / 2, nh / 2], np.float32) - A @ np.array([w / 2, h / 2], np.float32)
+    return cv2.warpAffine(m, Mx, (nw, nh), flags=cv2.INTER_LINEAR)
+
+# ---- kinetic vocabulary. Every phrase is given its own entrance and exit; the order letters fire in is random, centre-out or right-to-left, never left-to-right.
+IN_DISPLAY = ['punch', 'drop', 'spin', 'spread', 'fromright', 'flip', 'rise', 'zoom', 'unfold']
+IN_RISE = ['rise', 'unfold', 'spread', 'zoom', 'flip']
+IN_LABEL = ['scramble', 'spreadl', 'dropl', 'popl', 'scramble']
+IN_SANS = ['dropl', 'spreadl', 'popl', 'risel']
+OUT_DISPLAY = ['zoomout', 'sink', 'squash', 'flyleft', 'shrink', 'rotout']
+OUT_LABEL = ['sinkl', 'popout', 'sinkl']
+ORDER = {'punch': 'all', 'drop': 'rand', 'spin': 'center', 'spread': 'all', 'fromright': 'rev', 'flip': 'rand', 'rise': 'rand', 'zoom': 'center', 'unfold': 'rand',
+         'scramble': 'rand', 'spreadl': 'all', 'dropl': 'rand', 'popl': 'rand', 'risel': 'rand', 'fade': 'all'}
+_ORD = {}
+def order(idx, n, kind):
+    """Rank in [0,1] for each visible glyph: when in the stagger it fires."""
+    k = (idx, n, kind)
+    if k not in _ORD:
+        if n <= 1 or kind == 'all': r = np.zeros(n)
+        elif kind == 'rand': r = np.random.default_rng(1000 + idx).permutation(n) / (n - 1)
+        elif kind == 'center': d = np.abs(np.arange(n) - (n - 1) / 2); r = d / max(d.max(), 1e-6)
+        else: r = 1 - np.arange(n) / (n - 1)                      # 'rev': right to left
+        _ORD[k] = r
+    return _ORD[k]
+SCR = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#/+%'
+
+def draw_text(LB, LF, E, tb, f=0):
+    """LB = Bone alpha layer, LF = Fog alpha layer. Kinetic: per-phrase entrance, beat-pulsed hold, per-phrase exit."""
+    b0, b1, text, fk, size, x, y, anc, mode, stag, col, track, ist, xst, idx = E
+    life = b1 - b0; tl = tb - b0
     if callable(text): text = text(tb)
     L, wid, asc, desc = line(fk, size, text, track)
     ox = x if anc == 'l' else (x - wid / 2 if anc == 'c' else x - wid)
-    out = float(clip((tb - (b1 - 0.07)) / 0.07)) if (b1 - b0) >= 0.75 else 0.0; cyo = (desc - asc) / 2
+    cxl = ox + wid / 2; cyo = (desc - asc) / 2; vc = y - 0.28 * size
+    vis = [i for i, g in enumerate(L) if g[0] != ' ']; n = len(vis)
+    if not n: return
+    rk = order(idx, n, ORDER.get(ist, 'rand'))
+    lab = ist in ('scramble', 'spreadl', 'dropl', 'popl', 'risel', 'fade')
+    dur = min(0.30, 0.26 * life) if ist != 'fade' else 0.12
+    spread = 0.0 if ist in ('fade', 'punch', 'spread', 'spreadl', 'fromright') else (min(0.35, 0.1 + 0.012 * n, 0.3 * life) if lab else min(0.22, 0.2 * life))
+    if ist == 'punch': spread = min(0.06, 0.1 * life)
+    pw = float(clip(tl / (dur + spread)))
+    ew = 0.0 if life < 0.6 else min(0.25, 0.3 * life); eq = float(clip((tb - (b1 - ew)) / ew)) if ew else 0.0
+    ke = kick_env(tb * SPB) if size >= 60 else 0.0
     layer = LB if col == 'bone' else LF
-    for i, (ch, lx, adv) in enumerate(L):
-        if ch == ' ': continue
-        p = (tl - i * stag) / (0.30 if mode != 'wipe' else 0.10) + (0.2 if mode == 'slam' else 0.0)
+    big = max(size * 0.7, 60); rng = np.random.default_rng(idx * 977)
+    sg = rng.choice([-1.0, 1.0], n)
+    for j, i in enumerate(vis):
+        ch, lx, adv = L[i]; m = glyph(fk, size, ch)[0]
+        p = float(clip((tl - rk[j] * spread) / dur)) if ist != 'fade' else float(clip(tl / dur))
         if p <= 0: continue
-        pp = float(clip(p)); m = glyph(fk, size, ch)[0]
-        cx = ox + lx + adv / 2; cy = y + cyo; a = min(1.0, pp * 5) * (1 - out)
-        if mode == 'slam':
-            s = 1 + 0.45 * (1 - float(eb(pp)))
-            if abs(s - 1) > 0.01: m = cv2.resize(m, None, fx=s, fy=s, interpolation=cv2.INTER_LINEAR)
-        elif mode == 'rise': cy += 30 * (1 - float(eo(pp)))
-        blit(layer, m, cx, cy, a)
+        q = float(clip(eq * 1.5 - rk[(j * 7) % n] * 0.5)) if ew else 0.0
+        if q >= 1: continue
+        a = 1.0; sx = sy = 1.0; rot = 0.0; dx = dy = 0.0; ws = 1.0; spr = 1.0
+        if p < 1:                                                     # ---- entrance
+            if ist == 'punch': ws = 1 + 1.5 * (1 - float(eb(pw))); a = min(1, pw * 6); rot = 5 * sg[j] * (1 - float(eo(pw)))
+            elif ist == 'drop': dy = -big * 1.9 * (1 - ebo(p)); a = min(1, p * 8)
+            elif ist == 'spin': s_ = max(0.05, float(eb(p))); sx = sy = s_; rot = 140 * sg[j] * (1 - float(eo(p))); a = min(1, p * 6)
+            elif ist == 'spread': spr = 1 + 1.4 * (1 - float(eo(pw))); ws = 1.25 - 0.25 * float(eo(pw)); a = min(1, pw * 3)
+            elif ist == 'fromright': dx = min(520, size * 1.6) * (1 - float(eb(pw))); a = min(1, pw * 5)
+            elif ist == 'flip': sy = max(0.02, float(eb(p))); a = min(1, p * 8)
+            elif ist == 'rise': dy = big * 1.1 * (1 - float(eb(p))); sy = 0.65 + 0.35 * float(eo(p)); a = min(1, p * 5)
+            elif ist == 'zoom': ws = 0.3 + 0.7 * float(eb(pw)); a = min(1, pw * 4)
+            elif ist == 'unfold': sx = max(0.02, float(eb(p))); sy = 0.8 + 0.2 * float(eo(p)); rot = -8 * sg[j] * (1 - float(eo(p))); a = min(1, p * 7)
+            elif ist == 'scramble':
+                a = min(1, p * 6)
+                if p < 0.8: ch = SCR[random.Random(idx * 131 + j * 17 + f // 2).randrange(len(SCR))]; m = glyph(fk, size, ch)[0]
+            elif ist == 'spreadl': spr = 1 + 0.9 * (1 - float(eo(pw))); a = min(1, pw * 3)
+            elif ist == 'dropl': dy = -size * 0.9 * (1 - ebo(p)); a = min(1, p * 6)
+            elif ist == 'popl': ws = 1 + 0.9 * (1 - float(eb(p))); a = min(1, p * 6)
+            elif ist == 'risel': dy = size * 0.7 * (1 - float(eb(p))); a = min(1, p * 6)
+            else: a = min(1, p * 4)
+        if q > 0:                                                     # ---- exit
+            if xst == 'zoomout': ws = 1 + 0.5 * float(eio(eq)); a *= 1 - q
+            elif xst == 'sink': dy += big * 1.2 * q * q; rot += 25 * sg[j] * q; a *= 1 - q
+            elif xst == 'squash': sy *= max(0.02, 1 - float(eio(q))); a *= 1 - q ** 3
+            elif xst == 'flyleft': dx -= min(520, size * 2.0) * q * q; a *= 1 - q
+            elif xst == 'shrink': ws *= 1 - 0.7 * float(eio(eq)); a *= 1 - q
+            elif xst == 'rotout': rot += 90 * sg[j] * q; ws *= 1 - 0.5 * q; a *= 1 - q
+            elif xst == 'sinkl': dy += size * 0.6 * q; a *= 1 - q
+            elif xst == 'popout': ws *= 1 + 0.4 * q; a *= 1 - q
+            else: a *= 1 - q
+        elif p >= 1 and size >= 60 and mode != 'static': ws = 1 + 0.03 * ke + 0.014 * float(clip(tl / max(life, 0.1)))   # held: beat pulse + slow push-in
+        cx = cxl + (lx + adv / 2 - wid / 2) * ws * spr + dx; cy = vc + (y + cyo - vc) * ws + dy
+        blit(layer, xform(m, ws * sx, ws * sy, rot), cx, cy, a)
 
 TEXT = []
-SAFE_L, SAFE_R, SAFE_T, SAFE_B = 88, 1192, 100, 612          # type never leaves this box (HUD owns the rim)
+SAFE_L, SAFE_R, SAFE_T, SAFE_B = 88, 1192, 100, 612          # resting type never leaves this box (HUD owns the rim)
+_RNG = random.Random(11); _LAST = {}
+def pick(pool, key):
+    c = [s for s in pool if s != _LAST.get(key)]; s = _RNG.choice(c); _LAST[key] = s; return s
 def tx(b0, b1, text, fk, size, x, y, anc='l', mode='slam', stag=0.1, col='bone', maxw=None, track=0.0):
     if maxw and not callable(text): size = fit(fk, size, text, maxw, track)
-    if not callable(text): stag = min(stag, 0.5 * (b1 - b0) / max(len(text), 1))      # every word is fully on screen by half its life
-    TEXT.append((b0, b1, text, fk, size, x, y, anc, mode, stag, col, track))
+    if mode == 'static': ist, xst = 'fade', 'fade'
+    elif mode == 'wipe': ist = pick(IN_LABEL if fk in ('M', 'B') else IN_SANS, 'lab'); xst = pick(OUT_LABEL, 'xlab')
+    elif mode == 'rise': ist = pick(IN_RISE, 'rise'); xst = pick(OUT_DISPLAY, 'xdisp')
+    else: ist = pick(IN_DISPLAY, 'disp'); xst = pick(OUT_DISPLAY, 'xdisp')
+    TEXT.append((b0, b1, text, fk, size, x, y, anc, mode, stag, col, track, ist, xst, len(TEXT)))
 def eyebrow(b0, b1, text, x, y, anc='l', size=22, col='fog', stag=0.025):
     tx(b0, b1, text, 'M', size, x, y, anc, 'wipe', stag, col, track=0.12)
 
@@ -353,9 +437,9 @@ def make_lut():
     return np.stack([np.interp(g, xs, cols[:, c]) for c in range(3)], 1).astype(np.uint8)
 LUT = make_lut()
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-rr = np.sqrt(((xx - W / 2) / (W / 2)) ** 2 + ((yy - H / 2) / (H / 2)) ** 2)
-VIG = (1.0 - 0.45 * clip(rr - 0.45, 0, 1) ** 1.4).astype(np.float32)[..., None]
-BG = np.tile(VOID[None, None], (H, W, 1)).astype(np.float32)                                  # flat Void #08090b: blacks stay black
+BG = np.tile(VOID[None, None], (H, W, 1)).astype(np.float32)                                  # flat Void #08090b: blacks stay black, no vignette
+OUTLINE = np.array([3, 3, 4], np.float32)                                                       # thin glyph outline colour
+OL_K = np.ones((3, 3), np.uint8)
 GRAIN = [np.random.default_rng(100 + i).standard_normal((H, W)).astype(np.float32) for i in range(4)]
 TABS = ['MULTIPLAYER', 'AI', 'HOME', 'LEARN', 'ANALYZE']
 TABX = [330, 485, 640, 795, 950]
@@ -422,21 +506,20 @@ def render(sim, f, full=True):
     # type layers
     LB = np.zeros((H, W), np.float32); LF = np.zeros((H, W), np.float32)
     for E in TEXT:
-        if E[0] - 0.01 <= tb < E[1] + 0.001: draw_text(LB, LF, E, tb)
+        if E[0] - 0.01 <= tb < E[1] + 0.001: draw_text(LB, LF, E, tb, f)
     hud(LB, LF, tb)
     aB = np.clip(LB, 0, 1); aF = np.clip(LF, 0, 1)
-    # knock the glow out from under every letter so Bone/Fog always sit on near-Void
-    # keep-out: dots fade out ~16 px before any letter or HUD mark, so type and shapes never overlap and nothing is darkened around the letters
-    plate = cv2.dilate(np.maximum(aB, aF), np.ones((33, 33), np.uint8))
-    keep = np.clip(cv2.GaussianBlur(plate, (0, 0), 6) * 1.8, 0, 1)
+    # no keep-out plate and no glow knock-out: type sits directly on the picture; separation comes from the thin outline below
     gate = 1.0
     for g0 in (15.5, 63.5):
         if g0 <= tb < g0 + 0.5: gate = 0.08
     fade = float(clip(tb / 0.4) * clip((TOTAL - tb) / 1.3))
-    light = light * (1 - keep) * gate * fade
+    light = light * gate * fade
     img = LUT[(clip(light, 0, 2.0) * (2047 / 2.0)).astype(np.int32)].astype(np.float32)
-    img = img * VIG + BG * fade
+    img = img + BG * fade
     tf = fade * (1.0 if gate > 0.5 else 0.0)
+    ol = np.clip(cv2.GaussianBlur(cv2.dilate(np.maximum(aB, aF), OL_K), (0, 0), 0.6) * 1.6, 0, 1)      # ~1.5 px dark stroke hugging the glyph edges
+    img = img * (1 - ol[..., None] * tf) + OUTLINE[None, None] * (ol[..., None] * tf)
     for a_, c_ in ((aF, FOG), (aB, BONE)):
         img = img * (1 - a_[..., None] * tf) + c_[None, None] * (a_[..., None] * tf)
     gr = np.roll(GRAIN[f % 4], int(rg.integers(0, W)), axis=1)
