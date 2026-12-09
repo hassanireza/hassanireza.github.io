@@ -40,7 +40,10 @@ const TRACKING_DELAY_MS = 210; // WebKit starts following the finger 200 ms afte
 const PENDING_TIMEOUT_MS = 170; // give up on a flip that never came, so the ratchet cannot jam
 const THUMB_SIDE = { off: 0.25, on: 0.75 };
 const OTHER_SIDE = { off: 0.8, on: 0.2 };
-const MAX_QUEUE = 4;
+const MAX_QUEUE = 12;
+// A tick that could not play within this long is dropped, not played late: a click that lands
+// after its line has left the notch is worse than none.
+const STALE_MS = 160;
 
 // Survives gestures: once a flip has been seen, WebKit's switch tracking is known to work here.
 let everFlipped = false;
@@ -53,7 +56,7 @@ export class DragTicker {
   private active = false;
   private riding = false;
   private pending = false;
-  private queue = 0;
+  private queue: number[] = [];
   private fx = 0;
   private fy = 0;
   private w = 0;
@@ -95,7 +98,8 @@ export class DragTicker {
   /** Ask for a tick (count = 2 gives the double knock used for a seated detent). */
   request(count = 1): void {
     if (!this.active || !this.el) return;
-    this.queue = Math.min(MAX_QUEUE, this.queue + count);
+    const now = performance.now();
+    for (let i = 0; i < count && this.queue.length < MAX_QUEUE; i++) this.queue.push(now);
     this.requests += count;
     this.drain();
     this.paintDebug();
@@ -110,7 +114,7 @@ export class DragTicker {
     if (!this.riding || this.pending) return;
     this.place(this.side(THUMB_SIDE));
     // A flip that has just landed leaves the next request to a later move.
-    if (this.queue > 0) this.drain();
+    if (this.queue.length > 0) this.drain();
   }
 
   /** Pointer lifted or cancelled. */
@@ -119,7 +123,7 @@ export class DragTicker {
     this.active = false;
     this.riding = false;
     this.pending = false;
-    this.queue = 0;
+    this.queue = [];
     window.clearTimeout(this.holdTimer);
     window.clearTimeout(this.pendingTimer);
     // The tap's click follows pointerup; swap in a fresh switch only after it has been delivered.
@@ -179,7 +183,7 @@ export class DragTicker {
     this.active = true;
     this.riding = false;
     this.pending = false;
-    this.queue = 0;
+    this.queue = [];
     this.dragged = false;
     this.sx = e.clientX;
     this.sy = e.clientY;
@@ -240,8 +244,11 @@ export class DragTicker {
 
   /** Start the next queued flip if none is in flight. */
   private drain(): void {
-    if (!this.active || !this.riding || this.pending || this.queue <= 0 || !this.el) return;
-    this.queue--;
+    if (!this.active || !this.riding || this.pending || !this.el) return;
+    const now = performance.now();
+    while (this.queue.length > 0 && now - (this.queue[0] as number) > STALE_MS) this.queue.shift();
+    if (this.queue.length === 0) return;
+    this.queue.shift();
     this.pending = true;
     // Jump the switch so the finger is on the far side of its midpoint; the next touchmove flips it.
     this.place(this.side(OTHER_SIDE));

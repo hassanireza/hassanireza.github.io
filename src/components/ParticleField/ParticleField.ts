@@ -37,9 +37,8 @@
  * Sharpness: sprites are rendered once at device resolution and blitted at
  * whole device pixels with no scaling, so no stone is ever bilinear-blurred.
  *
- * iOS: motion data needs requestPermission() from inside a real tap handler.
- * We listen for touchend/click (not pointerup, which Safari does not accept
- * as a permission gesture) and re-arm if the browser rejects the attempt.
+ * iOS: motion data sits behind a system permission dialog, so it is not used there at
+ * all (no prompt, ever). Finger and the auto sweep drive the light instead.
  */
 
 export interface Rect {
@@ -252,7 +251,6 @@ export class ParticleField {
     this.onPointerDown = this.onPointerDown.bind(this);
     this.onPointerUp = this.onPointerUp.bind(this);
     this.onOrientation = this.onOrientation.bind(this);
-    this.onGesture = this.onGesture.bind(this);
   }
 
   /* ------------------------------------------------------------------ */
@@ -678,76 +676,25 @@ export class ParticleField {
     window.addEventListener("deviceorientation", this.onOrientation);
   }
 
-  private armGesture(): void {
-    window.addEventListener("touchend", this.onGesture, { capture: true });
-    window.addEventListener("click", this.onGesture, { capture: true });
-  }
-
-  private disarmGesture(): void {
-    window.removeEventListener("touchend", this.onGesture, { capture: true });
-    window.removeEventListener("click", this.onGesture, { capture: true });
-  }
-
   /**
-   * Runs inside the first real tap. iOS only accepts requestPermission() from
-   * click / touchend handlers (not pointerup), and it must be called
-   * synchronously from the handler - hence no awaits before it.
+   * Tilt is read only where the browser hands it out with no prompt (Android, desktop).
+   * iOS Safari gates DeviceOrientation behind a system "Would Like to Access Motion and
+   * Orientation" dialog, so on iOS the sensor is never touched: requestPermission() is
+   * never called and the dialog can never appear. The light follows the finger and the
+   * slow auto sweep instead.
    */
-  private onGesture(): void {
-    const doe = window.DeviceOrientationEvent as unknown as PermissionEvent;
-    if (typeof doe.requestPermission !== "function") return;
-    this.disarmGesture();
-    let ask: Promise<string>;
-    try {
-      ask = doe.requestPermission();
-    } catch {
-      this.armGesture();
-      return;
-    }
-    ask
-      .then((state) => {
-        if (this.destroyed) return;
-        if (state === "granted") {
-          this.listenOrientation();
-          this.setMotion("granted");
-        } else {
-          this.setMotion("denied");
-        }
-      })
-      .catch(() => {
-        // Not accepted as a gesture: stay armed and try again on the next tap.
-        if (!this.destroyed) this.armGesture();
-      });
-  }
-
   private setupOrientation(): void {
     if (typeof window.DeviceOrientationEvent === "undefined") {
       this.setMotion("unsupported");
       return;
     }
     const doe = window.DeviceOrientationEvent as unknown as PermissionEvent;
-    if (typeof doe.requestPermission !== "function") {
-      // Android / desktop: no prompt needed.
-      this.listenOrientation();
-      this.setMotion("granted");
+    if (typeof doe.requestPermission === "function") {
+      this.setMotion("unsupported");
       return;
     }
-    this.setMotion("needs-tap");
-    this.armGesture();
-    // If Safari already remembers a "yes" for this site, this resolves without any prompt.
-    try {
-      doe
-        .requestPermission()
-        .then((state) => {
-          if (this.destroyed || state !== "granted") return;
-          this.disarmGesture();
-          this.listenOrientation();
-          this.setMotion("granted");
-        })
-        .catch(() => undefined);
-    } catch {
-      /* needs a gesture - the armed listeners handle it */
-    }
+    this.listenOrientation();
+    this.setMotion("granted");
   }
 
   private onResize(): void {
@@ -1090,6 +1037,5 @@ export class ParticleField {
     window.removeEventListener("pointerup", this.onPointerUp);
     window.removeEventListener("pointercancel", this.onPointerUp);
     window.removeEventListener("deviceorientation", this.onOrientation);
-    this.disarmGesture();
   }
 }
