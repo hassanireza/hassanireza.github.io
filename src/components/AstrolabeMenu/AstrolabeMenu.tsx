@@ -41,7 +41,7 @@ const HALF = TICKS_PER_STEP / 2;
  * The ring is a heavy, detented knob, not a pointer glued to the finger.
  *   RATIO       the ring turns this much per degree of finger travel (gearing): slower, more control
  *   DRAG_K/ZETA the ring is dragged by a damped spring toward the finger, so it has mass and lag
- *   LINES_PER_S the ring may pass at most this many lines a second, so every line can be felt
+ *   MAX_SPEED   the heaviest the flywheel can spin
  *   detent()    every line is a small hill the ring dwells on; halfway lines and stars are higher
  *   SETTLE_*    after release it coasts and seats on a star with a small, slow overshoot
  */
@@ -50,17 +50,11 @@ const DRAG_K = 420;
 const DRAG_ZETA = 0.95;
 const SETTLE_K = 105;
 const SETTLE_ZETA = 0.82;
-/**
- * THE RULE THAT MAKES FEEL AND SIGHT AGREE.
- * A phone can only play a distinct click about 30 times a second. So the ring is not allowed to pass
- * more than LINES_PER_S lines a second: the speed limit is derived from the haptic rate, not the other
- * way round. Below the limit every line that passes the notch plays exactly one click, in order, at
- * the moment it passes; at the limit the ring simply cannot outrun its own clicks. Nothing is ever
- * thinned, skipped or throttled. (At 30 lines/s and 60 fps the ring moves under one line per frame.)
- */
-const LINES_PER_S = 30;
-/** How far (degrees) the finger's aim point may run ahead of the ring, so the ring never keeps spinning after the thumb stops. */
-const MAX_LAG = 40;
+const MAX_SPEED = 520;
+/** Degrees per second at which the dial counts as "fast" (pulses shorten and sharpen up to here). */
+const FAST_DEG_PER_S = 360;
+/** How far (degrees) the finger's aim may run ahead of the ring: the ring has weight and lags, but stops soon after the thumb does. */
+const MAX_LAG = 120;
 /** A line that has just clicked may click again only after the ring has left it by this many lines (anti-stutter on a trembling finger). */
 const REARM = 0.2;
 
@@ -186,7 +180,6 @@ export default function AstrolabeMenu({ items }: Props) {
   const lineDeg = step / TICKS_PER_STEP;
   const motion = useRef({ rot: 0, t: 0, speed: 0 }); // measured angular speed, deg/s
   const lastFelt = useRef({ line: Number.NaN, armed: true });
-  const maxSpeed = LINES_PER_S * (360 / n / TICKS_PER_STEP); // deg/s the ring may turn: the haptic rate in degrees
   const drag = useRef({ id: -1, lastAngle: 0, lastT: 0, vel: 0, dist: 0, x: 0, y: 0 });
 
   /* ---------------------------------------------------------------- */
@@ -232,34 +225,38 @@ export default function AstrolabeMenu({ items }: Props) {
   /* ---------------------------------------------------------------- */
 
   /**
-   * One haptic event per line that passes the notch, in order, nothing merged or dropped. Line k is
-   * under the notch exactly when the ring's position in lines equals k, so a click fires when the
-   * position crosses an integer: light click for each light line, firmer click on the halfway line,
-   * a seated double knock on a star. Silent while the dial winds open.
+   * Exactly one haptic event per line that passes the notch, at any speed. Line k is under the notch
+   * when the ring's position in lines equals k, so every integer crossed between two frames is one
+   * click: light for the 5 light lines, firmer on the halfway line, a heavy double knock on a star.
+   * When several lines pass inside one frame their clicks are spread evenly across that frame (a
+   * fast spin becomes an even ratchet rather than one lump), and nothing is merged, thinned or
+   * throttled. Silent while the dial winds open.
    */
-  const feel = useCallback(
-    (from: number, to: number, speed: number) => {
-      const up = to > from;
-      const lo = Math.min(from, to);
-      const hi = Math.max(from, to);
-      const first = Math.floor(lo) + 1; // lines in (lo, hi]
-      const last = Math.floor(hi);
-      for (let i = 0; i <= last - first; i++) {
-        const b = up ? first + i : last - i; // in the order the ring met them
-        const f = lastFelt.current;
-        if (f.line === b && !f.armed) continue;
-        lastFelt.current = { line: b, armed: false };
-        const r = ((b % TICKS_PER_STEP) + TICKS_PER_STEP) % TICKS_PER_STEP;
-        const kind = r === 0 ? "detent" : r === HALF ? "mark" : "tick";
-        haptics.tick(kind, speed);
-        // iPhone on iOS 26.5+: the switch under the finger flips once per line (twice for a seated star).
-        ticker.current?.request(kind === "detent" ? 2 : 1);
-        // Sound stands in wherever nothing can be felt: desktop, or an iPhone with no finger on the switch.
-        if (!haptics.scripted && !(ticker.current?.isActive && ticker.current.confirmed)) playDialSound(kind, speed);
-      }
-    },
-    [],
-  );
+  const feel = useCallback((from: number, to: number, speed: number, frameMs: number) => {
+    const up = to > from;
+    const lo = Math.min(from, to);
+    const hi = Math.max(from, to);
+    const first = Math.floor(lo) + 1; // lines in (lo, hi]
+    const last = Math.floor(hi);
+    const kinds: Array<"tick" | "mark" | "detent"> = [];
+    for (let i = 0; i <= last - first; i++) {
+      const b = up ? first + i : last - i; // in the order the ring met them
+      const f = lastFelt.current;
+      if (f.line === b && !f.armed) continue;
+      lastFelt.current = { line: b, armed: false };
+      const r = ((b % TICKS_PER_STEP) + TICKS_PER_STEP) % TICKS_PER_STEP;
+      kinds.push(r === 0 ? "detent" : r === HALF ? "mark" : "tick");
+    }
+    if (kinds.length === 0) return;
+    const spacing = Math.min(frameMs, 33) / kinds.length;
+    haptics.lines(kinds, speed, spacing);
+    kinds.forEach((kind, i) => {
+      // iPhone on iOS 26.5+: the switch under the finger flips once per line (twice for a seated star).
+      ticker.current?.request(kind === "detent" ? 2 : 1);
+      // Sound stands in wherever nothing can be felt: desktop, or an iPhone with no finger on the switch.
+      if (!haptics.scripted && !(ticker.current?.isActive && ticker.current.confirmed)) playDialSound(kind, speed, (i * spacing) / 1000);
+    });
+  }, []);
 
   const paint = useCallback(() => {
     const s = m.current;
@@ -277,7 +274,7 @@ export default function AstrolabeMenu({ items }: Props) {
     const lf = lastFelt.current;
     if (!lf.armed && Math.abs(pos - lf.line) >= REARM) lf.armed = true;
     if (pos !== prevLine.current) {
-      if (!s.quiet) feel(prevLine.current, pos, Math.min(1, mo.speed / maxSpeed));
+      if (!s.quiet) feel(prevLine.current, pos, Math.min(1, mo.speed / FAST_DEG_PER_S), dtMs);
       prevLine.current = pos;
     }
     const idx = ((Math.round(-s.rot / step) % n) + n) % n;
@@ -285,7 +282,7 @@ export default function AstrolabeMenu({ items }: Props) {
       activeRef.current = idx;
       setActive(idx);
     }
-  }, [n, step, feel, lineDeg, maxSpeed]);
+  }, [n, step, feel, lineDeg]);
 
   const run = useCallback(() => {
     const s = m.current;
@@ -296,12 +293,12 @@ export default function AstrolabeMenu({ items }: Props) {
       s.last = now;
       if (s.dragging) {
         // Heavy follow: the ring is dragged toward the (detented) finger position by a damped spring,
-        // so it has mass, lags a little, and cannot be whipped faster than the haptic rate allows.
+        // so it has mass, lags a little, and cannot be whipped faster than MAX_SPEED.
         const goal = detent(s.aim, lineDeg);
         const damp = 2 * DRAG_ZETA * Math.sqrt(DRAG_K);
         for (let i = 0; i < 2; i++) {
           s.vel += (DRAG_K * (goal - s.rot) - damp * s.vel) * (dt / 2);
-          s.vel = Math.max(-maxSpeed, Math.min(maxSpeed, s.vel));
+          s.vel = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, s.vel));
           s.rot += s.vel * (dt / 2);
         }
         s.aim = Math.max(s.rot - MAX_LAG, Math.min(s.rot + MAX_LAG, s.aim));
@@ -311,8 +308,6 @@ export default function AstrolabeMenu({ items }: Props) {
         const damp = 2 * SETTLE_ZETA * Math.sqrt(SETTLE_K);
         for (let i = 0; i < 2; i++) {
           s.vel += (SETTLE_K * (s.target - s.rot) - damp * s.vel) * (dt / 2);
-          // The wind-in on opening is silent theatre and may spin freely; anything the thumb can feel obeys the limit.
-          if (!s.quiet) s.vel = Math.max(-maxSpeed, Math.min(maxSpeed, s.vel));
           s.rot += s.vel * (dt / 2);
         }
         if (Math.abs(s.target - s.rot) < 0.03 && Math.abs(s.vel) < 0.2) {
@@ -328,7 +323,7 @@ export default function AstrolabeMenu({ items }: Props) {
       s.raf = requestAnimationFrame(frame);
     };
     s.raf = requestAnimationFrame(frame);
-  }, [paint, lineDeg, maxSpeed]);
+  }, [paint, lineDeg]);
 
   /** Turn so star `i` lands under the notch, by the shortest way round. */
   const snapTo = useCallback(
@@ -483,7 +478,7 @@ export default function AstrolabeMenu({ items }: Props) {
     s.dragging = false;
     ticker.current?.end();
     // Release: a flick keeps spinning a little, then lands on the nearest star.
-    const projected = s.rot + Math.max(-maxSpeed, Math.min(maxSpeed, s.vel)) * 0.2;
+    const projected = s.rot + Math.max(-MAX_SPEED, Math.min(MAX_SPEED, s.vel)) * 0.2;
     s.target = -Math.round(-projected / step) * step;
     if (d.dist >= 6) setTurned(true);
     run();

@@ -22,7 +22,6 @@ type AudioCtor = typeof AudioContext;
 
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
-let lastPlay = 0;
 
 function context(): AudioContext | null {
   if (!ENABLED || typeof window === "undefined") return null;
@@ -78,14 +77,11 @@ function tone(c: AudioContext, t: number, from: number, to: number, gain: number
 }
 
 /** speed: 0 (slow, weighty) to 1 (fast, light and high). */
-export function playDialSound(kind: SoundKind, speed: number): void {
+export function playDialSound(kind: SoundKind, speed: number, delaySec = 0): void {
   const c = ctx;
   if (!c || c.state !== "running") return;
-  const now = performance.now();
-  // Detents always sound; ticks yield when they would pile up.
-  if (kind !== "detent" && now - lastPlay < 14) return;
-  lastPlay = now;
-  const t = c.currentTime + 0.001;
+  // Every line sounds: no throttle, so sound and sight stay one-to-one.
+  const t = c.currentTime + 0.001 + delaySec;
   const s = Math.min(1, Math.max(0, speed));
   if (kind === "tick") {
     burst(c, t, 2300 + s * 2200, 5, 0.1 - s * 0.045, 0.012);
