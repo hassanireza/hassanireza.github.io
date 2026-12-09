@@ -30,11 +30,9 @@ export type HapticKind = "tick" | "mark" | "detent" | "tap";
 // Slow turning gets deliberate clicks; fast turning gets shorter ones the motor can still separate.
 const ANDROID: Record<HapticKind, [number, number]> = { tick: [10, 6], mark: [17, 11], detent: [30, 30], tap: [12, 12] };
 
-// Pulses closer together than this blur into one buzz on a phone motor. Shrinks with speed.
-// Light ticks yield first; the halfway mark yields only to a very recent pulse; stars and taps never yield.
-const GAP_SLOW_MS = 34;
-const GAP_FAST_MS = 24;
-const MARK_GAP_MS = 14;
+// There is deliberately NO throttle here. The dial limits its own speed to the rate these pulses can
+// be told apart (see LINES_PER_S in AstrolabeMenu), so every request is a line that really passed and
+// every one is played. Dropping "close" pulses is what made the clicks drift from the lines.
 
 const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
 const isIOS =
@@ -68,8 +66,6 @@ function scriptedSwitchTick(): void {
   switchLabel.click();
 }
 
-let last = 0;
-
 export const haptics = {
   /** True when this device can be reached by tick() at all (Android, or iOS before 26.5). */
   get scripted(): boolean {
@@ -83,12 +79,7 @@ export const haptics = {
 
   /** speed: 0 (slow) to 1 (fast), the dial's angular speed, so clicks tighten as it spins up. */
   tick(kind: HapticKind = "tick", speed = 0): void {
-    const now = performance.now();
     const k = Math.min(1, Math.max(0, speed));
-    // Detents and taps always win; the lighter ticks yield to whatever just played.
-    const gap = kind === "tick" ? GAP_SLOW_MS + (GAP_FAST_MS - GAP_SLOW_MS) * k : kind === "mark" ? MARK_GAP_MS : 0;
-    if (gap > 0 && now - last < gap) return;
-    last = now;
     try {
       if (scriptedSwitchWorks) {
         scriptedSwitchTick();
