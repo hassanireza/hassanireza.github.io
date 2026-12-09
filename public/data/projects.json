@@ -146,10 +146,10 @@
   {
     "id": "atelier-aura",
     "title": "Atelier Aura",
-    "desc": "Web design, refined and modern.",
-    "img": "atelierAura.webp",
+    "desc": "Where creative code brings digital worlds to life.",
+    "img": "atelier-aura.webp",
     "category": "frontend-development",
-    "href": "https://github.com/hassanireza/atelierAura"
+    "href": "https://atelieraura.github.io/"
   },
   {
     "id": "verso",
