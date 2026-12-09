@@ -67,6 +67,38 @@ function scriptedSwitchTick(): void {
 }
 
 export const haptics = {
+  /**
+   * One pulse per entry of `kinds`, spread `spacingMs` apart, for lines that passed in one frame.
+   * Android gets a single vibration pattern (a new vibrate() call would cancel the previous pulse);
+   * iOS before 26.5 gets timed switch clicks. Pulses shorten to fit the spacing, so at speed they
+   * stay separate ticks and merge into a buzz only where the motor itself cannot resolve them.
+   */
+  lines(kinds: HapticKind[], speed = 0, spacingMs = 16): void {
+    if (kinds.length === 0) return;
+    const k = Math.min(1, Math.max(0, speed));
+    try {
+      if (scriptedSwitchWorks) {
+        kinds.forEach((_, i) => {
+          if (i === 0) scriptedSwitchTick();
+          else window.setTimeout(scriptedSwitchTick, i * spacingMs);
+        });
+      } else if (!isIOS && typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+        if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+        const pattern: number[] = [];
+        kinds.forEach((kind, i) => {
+          const [slow, fast] = ANDROID[kind];
+          const want = Math.round(slow + (fast - slow) * k);
+          const pulse = Math.max(2, Math.min(want, Math.floor(spacingMs * 0.6)));
+          pattern.push(pulse);
+          if (i < kinds.length - 1) pattern.push(Math.max(1, Math.round(spacingMs - pulse)));
+        });
+        navigator.vibrate(pattern);
+      }
+    } catch {
+      /* feedback is never worth an exception */
+    }
+  },
+
   /** True when this device can be reached by tick() at all (Android, or iOS before 26.5). */
   get scripted(): boolean {
     return scriptedSwitchWorks || (typeof navigator !== "undefined" && typeof navigator.vibrate === "function" && !isIOS);
